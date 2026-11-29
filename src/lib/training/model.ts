@@ -532,3 +532,23 @@ export function csvCell(value: unknown): string {
 export function toCsv(header: string[], rows: unknown[][]): string {
   return [header, ...rows].map((r) => r.map(csvCell).join(",")).join("\r\n") + "\r\n";
 }
+
+// ---------------------------------------------------------------------------
+// Per-employee course access
+// ---------------------------------------------------------------------------
+
+export type CourseAccessRule = { courseAccess: "ALL" | "SELECTED"; allowedCourseIds: string[] };
+
+/**
+ * Courses an employee may open: null means every published course. With SELECTED, the ticked courses plus the
+ * courses their position requires and any course they have been assigned (not withdrawn) — an admin never has
+ * to tick a course twice for it to work.
+ */
+export function openCourseIds(rule: CourseAccessRule, requiredIds: string[], enrolledIds: string[]): Set<string> | null {
+  if (rule.courseAccess !== "SELECTED") return null;
+  return new Set([...rule.allowedCourseIds, ...requiredIds, ...enrolledIds]);
+}
+
+export function courseIsOpen(open: Set<string> | null, courseId: string): boolean {
+  return open === null || open.has(courseId);
+}

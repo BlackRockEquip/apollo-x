@@ -1,0 +1,455 @@
+{
+ "course": "elec-a",
+ "questions": [
+  {
+   "stableKey": "elec-a-q01",
+   "scope": "FINAL",
+   "prompt": "Why are the old continuity tester and voltage test light unsuitable for today's systems?",
+   "options": [
+    "They are too expensive",
+    "They can give misleading results and damage some components",
+    "They only work on 24 Volt systems",
+    "They need a computer to read"
+   ],
+   "answer": [
+    1
+   ],
+   "explanation": "The course says incorrect use of these obsolete instruments can mislead and can damage components such as switch contacts."
+  },
+  {
+   "stableKey": "elec-a-q02",
+   "scope": "FINAL",
+   "prompt": "Why is a voltage test light an inaccurate tool for checking battery charge?",
+   "options": [
+    "It drains the battery",
+    "It cannot detect voltage",
+    "It only shows that voltage is present, not how much",
+    "It reads only AC"
+   ],
+   "answer": [
+    2
+   ],
+   "explanation": "12.6 V (fully charged) and 12.3 V (needs charging) both light the tester, so it cannot tell them apart."
+  },
+  {
+   "stableKey": "elec-a-q03",
+   "scope": "FINAL",
+   "prompt": "A 12 Volt battery reading 12.6 Volts is...",
+   "options": [
+    "Faulty",
+    "In need of charging",
+    "Overcharged and boiling",
+    "Fully charged"
+   ],
+   "answer": [
+    3
+   ],
+   "explanation": "12.6 V on a 12 V battery indicates full charge; 12.3 V or less means it needs charging."
+  },
+  {
+   "stableKey": "elec-a-q04",
+   "scope": "FINAL",
+   "prompt": "Which two test instruments does Caterpillar recommend for today's systems?",
+   "options": [
+    "6V7070 Digital Multimeter and 8T900 Clamp-on Ammeter",
+    "Analog voltmeter and hydrometer",
+    "Test light and continuity tester",
+    "Oscilloscope and megger"
+   ],
+   "answer": [
+    0
+   ],
+   "explanation": "With a DMM, a clamp-on ammeter and basic training, technicians can handle about 90% of electrical problems."
+  },
+  {
+   "stableKey": "elec-a-q05",
+   "scope": "FINAL",
+   "prompt": "Above roughly what current does the clamp-on ammeter measure (non-contact)?",
+   "options": [
+    "Only above 1000 Amperes",
+    "About 0.1 Ampere",
+    "About 2 Amperes",
+    "About 100 Amperes"
+   ],
+   "answer": [
+    2
+   ],
+   "explanation": "The course says the clamp-on ammeter measures non-contact current greater than about 2 Amperes."
+  },
+  {
+   "stableKey": "elec-a-q06",
+   "scope": "FINAL",
+   "prompt": "What did the incandescent monitoring system use to warn the operator?",
+   "options": [
+    "Light bulbs and normally open switches",
+    "Solid state electronics",
+    "A buzzer only",
+    "Mechanical gauges"
+   ],
+   "answer": [
+    0
+   ],
+   "explanation": "When a problem occurred a normally open switch closed and lit a bulb in the cab."
+  },
+  {
+   "stableKey": "elec-a-q07",
+   "scope": "FINAL",
+   "prompt": "What feature makes the Electronic Monitoring System (EMS) fail-safe compared with incandescent systems?",
+   "options": [
+    "It uses brighter bulbs",
+    "Reverse continuity sensing circuits",
+    "It needs no power",
+    "It is mounted outside the cab"
+   ],
+   "answer": [
+    1
+   ],
+   "explanation": "EMS uses solid state electronics with reverse continuity sensing instead of normally open sensing switches."
+  },
+  {
+   "stableKey": "elec-a-q08",
+   "scope": "FINAL",
+   "prompt": "Which tractor was the first to use the Caterpillar Corporate Wiring System?",
+   "options": [
+    "D8H",
+    "D8L",
+    "D8N",
+    "D8K"
+   ],
+   "answer": [
+    1
+   ],
+   "explanation": "The D8L, introduced in June 1981, was the first machine with the Corporate Wiring System."
+  },
+  {
+   "stableKey": "elec-a-q09",
+   "scope": "FINAL",
+   "prompt": "What problem did the Corporate Wiring System solve?",
+   "options": [
+    "Hydraulic leaks",
+    "Inconsistent wire colours and circuit numbers between machines",
+    "Engine overheating",
+    "Battery corrosion"
+   ],
+   "answer": [
+    1
+   ],
+   "explanation": "It standardised wire colours and circuit numbers across product lines."
+  },
+  {
+   "stableKey": "elec-a-q10",
+   "scope": "FINAL",
+   "prompt": "Where is the Caterpillar battery disconnect switch located?",
+   "options": [
+    "In the cab dash",
+    "On the alternator",
+    "On the positive side of the battery",
+    "On the ground side of the battery"
+   ],
+   "answer": [
+    3
+   ],
+   "explanation": "The disconnect switch on the ground side of the battery has long been a distinguishing Cat feature."
+  },
+  {
+   "stableKey": "elec-a-q11",
+   "scope": "FINAL",
+   "prompt": "Which are the four systems common to most Caterpillar machines?",
+   "options": [
+    "Wiper, horn, AC and radio",
+    "Starting, charging, electronic monitoring and lighting",
+    "Hydraulic, brake, steering and fuel",
+    "Payload, traction, shift and ether"
+   ],
+   "answer": [
+    1
+   ],
+   "explanation": "The course lists starting, charging, Electronic Monitoring System and lighting."
+  },
+  {
+   "stableKey": "elec-a-q12",
+   "scope": "FINAL",
+   "prompt": "What is current?",
+   "options": [
+    "The flow of electrons through a conductor",
+    "The rate of energy use",
+    "The force that moves electrons",
+    "The opposition to electron flow"
+   ],
+   "answer": [
+    0
+   ],
+   "explanation": "Current is the flow of electrons; voltage is the force; resistance is the opposition."
+  },
+  {
+   "stableKey": "elec-a-q13",
+   "scope": "FINAL",
+   "prompt": "What is voltage?",
+   "options": [
+    "The force, from a charge difference, that causes current to flow",
+    "The number of protons",
+    "The heat in a wire",
+    "The flow of electrons"
+   ],
+   "answer": [
+    0
+   ],
+   "explanation": "Voltage is a measure of the force caused by a difference in charge."
+  },
+  {
+   "stableKey": "elec-a-q14",
+   "scope": "FINAL",
+   "prompt": "If circuit resistance increases and voltage stays the same, current...",
+   "options": [
+    "Reverses",
+    "Increases",
+    "Stays the same",
+    "Decreases"
+   ],
+   "answer": [
+    3
+   ],
+   "explanation": "Resistance opposes current: more resistance, less current."
+  },
+  {
+   "stableKey": "elec-a-q15",
+   "scope": "FINAL",
+   "prompt": "What causes resistance?",
+   "options": [
+    "Too many protons",
+    "Magnetic fields only",
+    "Alternating current",
+    "Atoms unwilling to give up electrons, and electron-atom collisions"
+   ],
+   "answer": [
+    3
+   ],
+   "explanation": "The course gives these two causes of resistance."
+  },
+  {
+   "stableKey": "elec-a-q16",
+   "scope": "FINAL",
+   "prompt": "Which type of current do Caterpillar machine electrical systems use?",
+   "options": [
+    "Alternating current",
+    "None",
+    "Direct current",
+    "Three-phase AC only"
+   ],
+   "answer": [
+    2
+   ],
+   "explanation": "The systems described in the course use direct current circuits."
+  },
+  {
+   "stableKey": "elec-a-q17",
+   "scope": "FINAL",
+   "prompt": "Which current-flow convention does Caterpillar use when analysing its circuits?",
+   "options": [
+    "Magnetic flow",
+    "Electron current flow",
+    "Either, randomly",
+    "Conventional current flow, positive to negative through the external circuit"
+   ],
+   "answer": [
+    3
+   ],
+   "explanation": "Conventional current flows from the positive terminal through the external circuit back to negative."
+  },
+  {
+   "stableKey": "elec-a-q18",
+   "scope": "FINAL",
+   "prompt": "Which of these does NOT increase the strength of an electromagnet?",
+   "options": [
+    "Increasing the current",
+    "Reducing the current",
+    "Adding more turns of wire",
+    "Forming the wire into a coil"
+   ],
+   "answer": [
+    1
+   ],
+   "explanation": "Coiling, more turns and more current all strengthen the field; less current weakens it."
+  },
+  {
+   "stableKey": "elec-a-q19",
+   "scope": "FINAL",
+   "prompt": "At minimum, a practical Caterpillar circuit includes...",
+   "options": [
+    "An alternator and a starter",
+    "Only a battery and a lamp",
+    "A voltage source, circuit protection, control, load and conductors",
+    "A relay and a diode"
+   ],
+   "answer": [
+    2
+   ],
+   "explanation": "The course lists voltage source, protection, control, load and conductors (plus the disconnect switch on Cat machines)."
+  },
+  {
+   "stableKey": "elec-a-q20",
+   "scope": "FINAL",
+   "prompt": "What does the number inside a circuit breaker symbol, such as 60A, show?",
+   "options": [
+    "Its part number",
+    "Its voltage rating",
+    "Its current capacity in Amperes",
+    "Its wire gauge"
+   ],
+   "answer": [
+    2
+   ],
+   "explanation": "The number shows the breaker's current capacity; a rectangle shows it is manually reset."
+  },
+  {
+   "stableKey": "elec-a-q21",
+   "scope": "FINAL",
+   "prompt": "On a battery schematic symbol, what does a long line represent?",
+   "options": [
+    "A positive plate",
+    "A fuse",
+    "Ground",
+    "A negative plate"
+   ],
+   "answer": [
+    0
+   ],
+   "explanation": "Long lines are positive plates and short lines negative plates."
+  },
+  {
+   "stableKey": "elec-a-q22",
+   "scope": "FINAL",
+   "prompt": "Using Ohm's law, a 12 Volt circuit with 2 Ohms resistance draws...",
+   "options": [
+    "6 Amperes",
+    "10 Amperes",
+    "0.17 Ampere",
+    "24 Amperes"
+   ],
+   "answer": [
+    0
+   ],
+   "explanation": "I = E / R = 12 / 2 = 6 Amperes."
+  },
+  {
+   "stableKey": "elec-a-q23",
+   "scope": "FINAL",
+   "prompt": "Which form of Ohm's law gives voltage?",
+   "options": [
+    "E = I / R",
+    "E = I x R",
+    "E = R / I",
+    "E = I + R"
+   ],
+   "answer": [
+    1
+   ],
+   "explanation": "Voltage equals current multiplied by resistance."
+  },
+  {
+   "stableKey": "elec-a-q24",
+   "scope": "FINAL",
+   "prompt": "How is electrical power calculated?",
+   "options": [
+    "Voltage divided by current",
+    "Resistance multiplied by time",
+    "Voltage multiplied by current",
+    "Current divided by resistance"
+   ],
+   "answer": [
+    2
+   ],
+   "explanation": "Power = Voltage x Current, the rate at which a load uses energy."
+  },
+  {
+   "stableKey": "elec-a-q25",
+   "scope": "FINAL",
+   "prompt": "Two 12 Volt batteries connected in series give...",
+   "options": [
+    "6 Volts",
+    "24 Volts",
+    "12 Volts",
+    "36 Volts"
+   ],
+   "answer": [
+    1
+   ],
+   "explanation": "Two batteries in series create a 24 Volt source."
+  },
+  {
+   "stableKey": "elec-a-q26",
+   "scope": "FINAL",
+   "prompt": "What are the two main functions of batteries in Caterpillar systems?",
+   "options": [
+    "Charging the alternator and running the radio",
+    "Cooling and lighting",
+    "Storing fuel and oil",
+    "Cranking the engine and smoothing system voltage variations"
+   ],
+   "answer": [
+    3
+   ],
+   "explanation": "Batteries crank the engine and act as accumulators to smooth voltage variations."
+  },
+  {
+   "stableKey": "elec-a-q27",
+   "scope": "FINAL",
+   "prompt": "How does an alternator produce direct current?",
+   "options": [
+    "The battery converts it",
+    "Through the starter",
+    "It generates AC, which diodes inside convert to DC",
+    "It generates DC directly"
+   ],
+   "answer": [
+    2
+   ],
+   "explanation": "Alternator current starts as AC and passes through diodes inside the alternator."
+  },
+  {
+   "stableKey": "elec-a-q28",
+   "scope": "FINAL",
+   "prompt": "When can an alternator create voltage?",
+   "options": [
+    "Only when the engine is running",
+    "Only at high idle",
+    "Any time the key is on",
+    "Only when the batteries are flat"
+   ],
+   "answer": [
+    0
+   ],
+   "explanation": "The alternator converts the engine's mechanical energy, so it works only with the engine running."
+  },
+  {
+   "stableKey": "elec-a-q29",
+   "scope": "FINAL",
+   "prompt": "What is a harness assembly?",
+   "options": [
+    "A connector tool",
+    "A type of fuse",
+    "The battery cables only",
+    "Wires bundled together"
+   ],
+   "answer": [
+    3
+   ],
+   "explanation": "When wires are bundled together they are called a harness assembly."
+  },
+  {
+   "stableKey": "elec-a-q30",
+   "scope": "FINAL",
+   "prompt": "What does the disconnect switch symbol's attached rectangle indicate?",
+   "options": [
+    "It is operated by a lever",
+    "It is a relay",
+    "It is fused",
+    "It is automatic"
+   ],
+   "answer": [
+    0
+   ],
+   "explanation": "The rectangle shows the switch is operated by a lever."
+  }
+ ]
+}

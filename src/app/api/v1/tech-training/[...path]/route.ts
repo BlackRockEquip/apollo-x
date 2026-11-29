@@ -32,6 +32,7 @@ const ROUTES: Route[] = [
   ["POST", "employees/:id/status", (ctx, p, b) => employees.setEmployeeStatus(ctx, p.id, b)],
   ["GET", "employees/:id/record", (ctx, p) => reports.employeeRecord(ctx, p.id)],
   ["POST", "assign", (ctx, _p, b) => employees.assignCourses(ctx, b)],
+  ["POST", "employees/course-access", (ctx, _p, b) => employees.setCourseAccess(ctx, b)],
   ["POST", "enrolments/:id/withdraw", (ctx, p, b) => employees.withdrawEnrolment(ctx, p.id, b)],
   ["POST", "enrolments/:id/reset-attempts", (ctx, p, b) => approvals.resetAttempts(ctx, p.id, b)],
   ["GET", "positions", (ctx) => employees.listPositions(ctx)],

@@ -1,0 +1,425 @@
+{
+ "course": "elec-c",
+ "questions": [
+  {
+   "stableKey": "elec-c-q01",
+   "scope": "FINAL",
+   "prompt": "What is the first stage of the troubleshooting process?",
+   "options": [
+    "Read the parts book",
+    "Replace the battery",
+    "Measure every circuit",
+    "Discover what others know about the problem"
+   ],
+   "answer": [
+    3
+   ],
+   "explanation": "The four stages begin with finding out what others know, then what the machine can tell you."
+  },
+  {
+   "stableKey": "elec-c-q02",
+   "scope": "FINAL",
+   "prompt": "What does hearing a relay click tell you?",
+   "options": [
+    "The relay's electromagnetic coil is working, but not that the contacts are good",
+    "The fuse has blown",
+    "The whole circuit is good",
+    "The relay is faulty"
+   ],
+   "answer": [
+    0
+   ],
+   "explanation": "The click proves the coil works; it says nothing about the contacts."
+  },
+  {
+   "stableKey": "elec-c-q03",
+   "scope": "FINAL",
+   "prompt": "On a Caterpillar schematic, what does RED always indicate?",
+   "options": [
+    "A ground circuit",
+    "An unused wire",
+    "A sensor signal",
+    "A circuit with voltage when the disconnect switch is on and the key switch is off"
+   ],
+   "answer": [
+    3
+   ],
+   "explanation": "RED has the same meaning on every Cat schematic."
+  },
+  {
+   "stableKey": "elec-c-q04",
+   "scope": "FINAL",
+   "prompt": "Why are wires identified by circuit number as well as colour?",
+   "options": [
+    "Numbers are cheaper",
+    "It is a legal requirement",
+    "Colours repeat and can be hard to tell apart",
+    "Colours fade"
+   ],
+   "answer": [
+    2
+   ],
+   "explanation": "Circuit numbers are the same on the schematic and on the machine."
+  },
+  {
+   "stableKey": "elec-c-q05",
+   "scope": "FINAL",
+   "prompt": "What are the four basic types of electrical fault?",
+   "options": [
+    "AC, DC, high and low",
+    "Hot, cold, wet and dry",
+    "Series, parallel, mixed and open",
+    "Open, resistive, short and short-to-ground"
+   ],
+   "answer": [
+    3
+   ],
+   "explanation": "The course classifies faults as open, resistive, short and short-to-ground."
+  },
+  {
+   "stableKey": "elec-c-q06",
+   "scope": "FINAL",
+   "prompt": "Which is an example of an open circuit?",
+   "options": [
+    "Worn insulation touching the frame",
+    "A loose drive belt",
+    "Burned switch contacts",
+    "A broken wire or blown fuse"
+   ],
+   "answer": [
+    3
+   ],
+   "explanation": "Opens include a broken wire, blown fuse or tripped breaker, or a corroded pin."
+  },
+  {
+   "stableKey": "elec-c-q07",
+   "scope": "FINAL",
+   "prompt": "What is a resistive fault?",
+   "options": [
+    "An unintended resistance great enough to stop the circuit working normally",
+    "A blown fuse",
+    "A short to the frame",
+    "Any resistor in a circuit"
+   ],
+   "answer": [
+    0
+   ],
+   "explanation": "A resistive fault is unintended resistance, such as a corroded battery connection."
+  },
+  {
+   "stableKey": "elec-c-q08",
+   "scope": "FINAL",
+   "prompt": "What is a short-to-ground?",
+   "options": [
+    "Low battery voltage",
+    "A missing ground strap",
+    "A tripped breaker",
+    "An unintended connection to ground providing an unwanted current path"
+   ],
+   "answer": [
+    3
+   ],
+   "explanation": "Example: harness insulation worn through by rubbing on the frame."
+  },
+  {
+   "stableKey": "elec-c-q09",
+   "scope": "FINAL",
+   "prompt": "Which circuit requires extremely low resistance because of its very high current?",
+   "options": [
+    "Horn circuit",
+    "EMS sensor circuit",
+    "Starting circuit",
+    "Lighting circuit"
+   ],
+   "answer": [
+    2
+   ],
+   "explanation": "Circuits tolerate different resistances; the starting circuit tolerates the least."
+  },
+  {
+   "stableKey": "elec-c-q10",
+   "scope": "FINAL",
+   "prompt": "About how often should electrolyte be checked in a conventional battery?",
+   "options": [
+    "Never",
+    "Every 100 hours",
+    "Every 10 hours",
+    "Every 1000 hours"
+   ],
+   "answer": [
+    1
+   ],
+   "explanation": "Conventional batteries lose a lot of water; check about every 100 hours."
+  },
+  {
+   "stableKey": "elec-c-q11",
+   "scope": "FINAL",
+   "prompt": "How far above the plates should electrolyte be?",
+   "options": [
+    "2 inches above",
+    "1/4 to 1/2 inch above the plates",
+    "Level with the plates",
+    "Up to the top of the case"
+   ],
+   "answer": [
+    1
+   ],
+   "explanation": "As a rule, 1/4\" to 1/2\" above the plates in all cells, without overfilling."
+  },
+  {
+   "stableKey": "elec-c-q12",
+   "scope": "FINAL",
+   "prompt": "How often should a low maintenance/high output battery's electrolyte be checked?",
+   "options": [
+    "Daily",
+    "Every 5000 hours",
+    "About every 250 hours",
+    "Every 50 hours"
+   ],
+   "answer": [
+    2
+   ],
+   "explanation": "These lose water more slowly; check about every 250 hours."
+  },
+  {
+   "stableKey": "elec-c-q13",
+   "scope": "FINAL",
+   "prompt": "What is sulfation?",
+   "options": [
+    "Adding acid",
+    "Whitish crystals forming on the plates when a battery is left discharged, reducing capacity",
+    "A type of charger",
+    "Cleaning the terminals"
+   ],
+   "answer": [
+    1
+   ],
+   "explanation": "A battery left discharged for a month or more may sulfate and fail to recharge."
+  },
+  {
+   "stableKey": "elec-c-q14",
+   "scope": "FINAL",
+   "prompt": "What does Caterpillar say about mixing batteries of different construction?",
+   "options": [
+    "It is not recommended, because they need different charging voltages",
+    "Only in 12 V systems",
+    "It is recommended",
+    "Only in winter"
+   ],
+   "answer": [
+    0
+   ],
+   "explanation": "Different constructions need different charging voltages."
+  },
+  {
+   "stableKey": "elec-c-q15",
+   "scope": "FINAL",
+   "prompt": "When jump starting with standard cables, where is the final negative connection made?",
+   "options": [
+    "The jump source positive",
+    "The fuel tank",
+    "The starter negative post of the stalled machine",
+    "The stalled machine's battery negative post"
+   ],
+   "answer": [
+    2
+   ],
+   "explanation": "Make the final negative connection to the starter negative post, not the battery negative post (with listed exceptions)."
+  },
+  {
+   "stableKey": "elec-c-q16",
+   "scope": "FINAL",
+   "prompt": "After the stalled engine starts, how are standard jumper cables removed?",
+   "options": [
+    "In any order",
+    "Leave them connected",
+    "In reverse order of connection",
+    "Positive first always"
+   ],
+   "answer": [
+    2
+   ],
+   "explanation": "Disconnect the jumper cables in reverse order."
+  },
+  {
+   "stableKey": "elec-c-q17",
+   "scope": "FINAL",
+   "prompt": "What is the Open Circuit Voltage (OCV) of a battery?",
+   "options": [
+    "Its voltage when not delivering or receiving electricity",
+    "Its voltage under load test",
+    "Its voltage while cranking",
+    "The alternator voltage"
+   ],
+   "answer": [
+    0
+   ],
+   "explanation": "OCV is measured with no charge or discharge, using a digital voltmeter."
+  },
+  {
+   "stableKey": "elec-c-q18",
+   "scope": "FINAL",
+   "prompt": "Why must surface charge be removed before measuring OCV?",
+   "options": [
+    "It gives a false indication of the true state of charge",
+    "It damages the meter",
+    "It drains the battery",
+    "It is dangerous"
+   ],
+   "answer": [
+    0
+   ],
+   "explanation": "Surface charge from charging makes the battery look more charged than it is."
+  },
+  {
+   "stableKey": "elec-c-q19",
+   "scope": "FINAL",
+   "prompt": "What is the correct test load for a battery load test?",
+   "options": [
+    "10 Amperes",
+    "Its full CCA rating",
+    "One-half its Cold Cranking Amperes (CCA) rating",
+    "One-quarter of its amp-hour rating"
+   ],
+   "answer": [
+    2
+   ],
+   "explanation": "A 950 CCA battery is load tested at 475 Amperes."
+  },
+  {
+   "stableKey": "elec-c-q20",
+   "scope": "FINAL",
+   "prompt": "For how long is the test load held during a battery load test?",
+   "options": [
+    "10 minutes",
+    "15 seconds",
+    "5 seconds",
+    "2 minutes"
+   ],
+   "answer": [
+    1
+   ],
+   "explanation": "Hold the load at half CCA for 15 seconds, then read the voltage."
+  },
+  {
+   "stableKey": "elec-c-q21",
+   "scope": "FINAL",
+   "prompt": "What is the lowest acceptable battery temperature for a load test?",
+   "options": [
+    "100 °F",
+    "50 °F (10 °C)",
+    "Any temperature",
+    "0 °F"
+   ],
+   "answer": [
+    1
+   ],
+   "explanation": "Colder batteries must be warmed to at least 50 °F (10 °C) first."
+  },
+  {
+   "stableKey": "elec-c-q22",
+   "scope": "FINAL",
+   "prompt": "Why are connector halves designed so they cannot be joined the wrong way?",
+   "options": [
+    "To allow any pin in any socket",
+    "To prevent incorrect connection, e.g. tongue and groove or keying",
+    "For looks",
+    "To make them cheaper"
+   ],
+   "answer": [
+    1
+   ],
+   "explanation": "Tongue and groove or keyed shapes must line up before the halves go together."
+  },
+  {
+   "stableKey": "elec-c-q23",
+   "scope": "FINAL",
+   "prompt": "Why are connector pins and sockets plated?",
+   "options": [
+    "To raise resistance",
+    "To make them easier to remove",
+    "To change colour",
+    "To reduce corrosion and increase contact area"
+   ],
+   "answer": [
+    3
+   ],
+   "explanation": "Softer plating reshapes against the contact surfaces, increasing contact."
+  },
+  {
+   "stableKey": "elec-c-q24",
+   "scope": "FINAL",
+   "prompt": "Why are sealing plugs put into unused connector sockets?",
+   "options": [
+    "To increase current",
+    "To keep out dirt and moisture",
+    "To mark spare circuits",
+    "To complete the circuit"
+   ],
+   "answer": [
+    1
+   ],
+   "explanation": "Environmentally sealed connectors use plugs in unused cavities."
+  },
+  {
+   "stableKey": "elec-c-q25",
+   "scope": "FINAL",
+   "prompt": "Why do most connectors allow individual contacts to be replaced?",
+   "options": [
+    "So the whole connector need not be replaced for one bad contact",
+    "To add circuits",
+    "To change the wire colour",
+    "To test continuity"
+   ],
+   "answer": [
+    0
+   ],
+   "explanation": "Replaceable contacts avoid replacing the entire connector."
+  },
+  {
+   "stableKey": "elec-c-q26",
+   "scope": "FINAL",
+   "prompt": "What can happen if the wrong crimping or extraction tool is used?",
+   "options": [
+    "The breaker trips",
+    "Nothing",
+    "The wire colour changes",
+    "Damaged contacts or a poor connection"
+   ],
+   "answer": [
+    3
+   ],
+   "explanation": "Proper tools and procedures are important for good connections."
+  },
+  {
+   "stableKey": "elec-c-q27",
+   "scope": "FINAL",
+   "prompt": "What does the battery disconnect switch in the lighting system do when OFF?",
+   "options": [
+    "Turns off only the lights",
+    "Charges the battery",
+    "Opens all circuits so no current flows",
+    "Tests the lamps"
+   ],
+   "answer": [
+    2
+   ],
+   "explanation": "With the disconnect switch off, all circuits are open."
+  },
+  {
+   "stableKey": "elec-c-q28",
+   "scope": "FINAL",
+   "prompt": "Which is a benefit of the Caterpillar circuit breaker over fuses?",
+   "options": [
+    "It returns machines to work more quickly because it is resettable",
+    "It replaces the battery",
+    "It never trips",
+    "It is cheaper"
+   ],
+   "answer": [
+    0
+   ],
+   "explanation": "The resettable feature gets the machine running again sooner."
+  }
+ ]
+}

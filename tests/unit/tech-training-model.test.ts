@@ -146,12 +146,24 @@ describe("Tech Training: imports", () => {
     expect(sections.map((s) => s.title)).toEqual(["Workshop Safety", "1.1 Signing in"]);
     expect(sections[1].body).toContain("- Visitors sign too");
   });
-  it("imports the seven Cat Basics courses from the prototype with stable lesson keys", () => {
+  it("imports the eleven Cat Basics courses with stable, unique lesson keys", () => {
     const courses = JSON.parse(readFileSync(path.join(process.cwd(), "training-seed/cat-basics/courses.json"), "utf8")) as PrototypeCourse[];
-    expect(courses).toHaveLength(7);
+    expect(courses).toHaveLength(11);
     const all = courses.map((c) => lessonsFromPrototype(c));
-    expect(all.reduce((n, ls) => n + ls.length, 0)).toBe(187);
-    expect(all.reduce((n, ls) => n + ls.reduce((m, l) => m + l.pages.length, 0), 0)).toBe(1681);
+    const original = all.slice(0, 7);
+    expect(original.reduce((n, ls) => n + ls.length, 0)).toBe(187);
+    expect(original.reduce((n, ls) => n + ls.reduce((m, l) => m + l.pages.length, 0), 0)).toBe(1681);
+    for (const ls of all) expect(new Set(ls.map((l) => l.stableKey)).size).toBe(ls.length);
+    const electrical = courses.filter((c) => c.id.startsWith("elec-"));
+    expect(electrical.map((c) => c.group)).toEqual(["Electrical", "Electrical", "Electrical", "Electrical"]);
+    for (const c of electrical) {
+      const ls = lessonsFromPrototype(c);
+      expect(ls.length).toBeGreaterThanOrEqual(9);
+      expect(ls.every((l) => l.pages.every((p) => p.trim().length > 0 && !/kMoa|\{ of \{|Click on the Next/.test(p)))).toBe(true);
+      const quiz = JSON.parse(readFileSync(path.join(process.cwd(), `training-seed/cat-basics/quiz/${c.id}.json`), "utf8")) as { questions: Array<{ options: string[]; answer: number[] }> };
+      expect(quiz.questions.length).toBeGreaterThanOrEqual(25);
+      expect(quiz.questions.every((q) => q.answer.every((a) => a < q.options.length))).toBe(true);
+    }
     const hyd3 = all[6];
     expect(new Set(hyd3.map((l) => l.stableKey)).size).toBe(hyd3.length);
     expect(hyd3[0].stableKey.startsWith("hyd-3-")).toBe(true);
@@ -200,5 +212,17 @@ describe("Tech Training: access", () => {
     expect(BUILDS.WORKSHOP.tiles).toContain("TECH_TRAINING");
     expect(BUILDS.ENGINEERING.tiles).toContain("TECH_TRAINING");
     expect(BUILDS.WORKSHOP.defaultOn).not.toContain("TECH_TRAINING");
+  });
+});
+
+describe("per-employee course access", () => {
+  it("ALL opens everything; SELECTED opens ticked, required and assigned courses only", async () => {
+    const { openCourseIds, courseIsOpen } = await import("@/lib/training/model");
+    expect(openCourseIds({ courseAccess: "ALL", allowedCourseIds: ["a"] }, [], [])).toBeNull();
+    expect(courseIsOpen(null, "anything")).toBe(true);
+    const open = openCourseIds({ courseAccess: "SELECTED", allowedCourseIds: ["a", "b"] }, ["req"], ["assigned"]);
+    expect([...open!].sort()).toEqual(["a", "assigned", "b", "req"]);
+    expect(courseIsOpen(open, "c")).toBe(false);
+    expect(courseIsOpen(open, "req")).toBe(true);
   });
 });

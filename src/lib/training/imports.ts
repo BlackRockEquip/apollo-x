@@ -39,7 +39,8 @@ export async function previewDocument(ctx: RequestContext, raw: unknown) {
     const pdfParse = (await import("pdf-parse/lib/pdf-parse.js")).default as typeof import("pdf-parse");
     let text = "";
     try {
-      const result = await pdfParse(bytes);
+      // pdf.js sets up its worker on the first call in a process, which can fail when the server is busy: try twice.
+      const result = await pdfParse(bytes).catch(() => pdfParse(bytes));
       pdfPages = result.numpages ?? 0;
       text = result.text || "";
     } catch {

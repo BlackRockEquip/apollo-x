@@ -1,0 +1,410 @@
+{
+ "course": "elec-b",
+ "questions": [
+  {
+   "stableKey": "elec-b-q01",
+   "scope": "FINAL",
+   "prompt": "What powers the Caterpillar heavy-duty Digital Multimeter (DMM)?",
+   "options": [
+    "A rechargeable pack",
+    "The machine battery",
+    "Four AA batteries",
+    "A single 9 Volt battery"
+   ],
+   "answer": [
+    3
+   ],
+   "explanation": "A common 9 Volt battery gives up to about two thousand hours of operation."
+  },
+  {
+   "stableKey": "elec-b-q02",
+   "scope": "FINAL",
+   "prompt": "How many digits does the DMM display have?",
+   "options": [
+    "4-1/2",
+    "3-1/2",
+    "2",
+    "6"
+   ],
+   "answer": [
+    1
+   ],
+   "explanation": "It is a 3-1/2 digit display: the highest digit can only show a 1."
+  },
+  {
+   "stableKey": "elec-b-q03",
+   "scope": "FINAL",
+   "prompt": "What does a flashing decimal point on the DMM indicate?",
+   "options": [
+    "The battery should be replaced",
+    "Overload",
+    "A blown fuse",
+    "AC is being measured"
+   ],
+   "answer": [
+    0
+   ],
+   "explanation": "A blinking decimal point means the battery is near the end of its life."
+  },
+  {
+   "stableKey": "elec-b-q04",
+   "scope": "FINAL",
+   "prompt": "What does OL in the DMM display mean?",
+   "options": [
+    "The leads are reversed",
+    "The value is higher than the range can show",
+    "The meter is off",
+    "Low battery"
+   ],
+   "answer": [
+    1
+   ],
+   "explanation": "OL means overload; try the next highest range."
+  },
+  {
+   "stableKey": "elec-b-q05",
+   "scope": "FINAL",
+   "prompt": "What is the rotary switch on the DMM called?",
+   "options": [
+    "Polarity switch",
+    "Mode selector",
+    "Zero adjust",
+    "Function range switch"
+   ],
+   "answer": [
+    3
+   ],
+   "explanation": "The function range switch selects voltage, current or resistance and the range."
+  },
+  {
+   "stableKey": "elec-b-q06",
+   "scope": "FINAL",
+   "prompt": "How many major measurement functions does the DMM perform?",
+   "options": [
+    "Two",
+    "Three",
+    "Seven",
+    "Five"
+   ],
+   "answer": [
+    3
+   ],
+   "explanation": "DC volts, AC volts, DC amps, AC amps and resistance."
+  },
+  {
+   "stableKey": "elec-b-q07",
+   "scope": "FINAL",
+   "prompt": "Where does the black test lead always go?",
+   "options": [
+    "The A connector",
+    "The 10A connector",
+    "The common connector",
+    "The V-Ohm connector"
+   ],
+   "answer": [
+    2
+   ],
+   "explanation": "The black lead always goes in the common connector."
+  },
+  {
+   "stableKey": "elec-b-q08",
+   "scope": "FINAL",
+   "prompt": "For voltage and resistance measurements, the red lead goes in the...",
+   "options": [
+    "V-Ohm connector",
+    "A connector",
+    "10A connector",
+    "Common connector"
+   ],
+   "answer": [
+    0
+   ],
+   "explanation": "The red lead goes in the V-Ohm connector for voltage and resistance."
+  },
+  {
+   "stableKey": "elec-b-q09",
+   "scope": "FINAL",
+   "prompt": "What is the maximum current the DMM itself should measure?",
+   "options": [
+    "100 Amperes",
+    "1200 Amperes",
+    "10 Amperes",
+    "2 Amperes"
+   ],
+   "answer": [
+    2
+   ],
+   "explanation": "Do not use the DMM above 10 Amperes; use the clamp-on ammeter."
+  },
+  {
+   "stableKey": "elec-b-q10",
+   "scope": "FINAL",
+   "prompt": "If you do not know the size of a voltage to be measured, which range should you start on?",
+   "options": [
+    "The highest, then reduce",
+    "The middle",
+    "Any range",
+    "The lowest"
+   ],
+   "answer": [
+    0
+   ],
+   "explanation": "Start on the highest range and reduce it until you get a good reading."
+  },
+  {
+   "stableKey": "elec-b-q11",
+   "scope": "FINAL",
+   "prompt": "For the most precise reading, select...",
+   "options": [
+    "The lowest range that still shows the reading",
+    "The resistance range",
+    "The highest range",
+    "The AC range"
+   ],
+   "answer": [
+    0
+   ],
+   "explanation": "The lowest usable range gives the most precision, e.g. 200 V instead of 1500 V for a 24 V battery."
+  },
+  {
+   "stableKey": "elec-b-q12",
+   "scope": "FINAL",
+   "prompt": "How are the test leads placed for a voltage measurement?",
+   "options": [
+    "Across the fuse only",
+    "With power off",
+    "In series with the circuit",
+    "In parallel with the component or circuit"
+   ],
+   "answer": [
+    3
+   ],
+   "explanation": "Voltage is measured with the leads in parallel; current is measured in series."
+  },
+  {
+   "stableKey": "elec-b-q13",
+   "scope": "FINAL",
+   "prompt": "Why must power be off when measuring resistance?",
+   "options": [
+    "Resistance changes with temperature",
+    "To save the meter battery",
+    "The meter uses its own power, and circuit power gives false readings or damages the meter",
+    "It is quicker"
+   ],
+   "answer": [
+    2
+   ],
+   "explanation": "Other power in the circuit will cause a false reading or damage the meter."
+  },
+  {
+   "stableKey": "elec-b-q14",
+   "scope": "FINAL",
+   "prompt": "A reading of 1.500 with the switch on 2M (resistance) means...",
+   "options": [
+    "1.5 kilohms",
+    "1.5 megohms",
+    "1.5 Ohms",
+    "15 Ohms"
+   ],
+   "answer": [
+    1
+   ],
+   "explanation": "On the 2M range readings are in megohms."
+  },
+  {
+   "stableKey": "elec-b-q15",
+   "scope": "FINAL",
+   "prompt": "Which fuses protect the DMM?",
+   "options": [
+    "A 20 Ampere fuse",
+    "A 10 Ampere and a 2 Ampere fuse, both rated 600 Volts",
+    "None",
+    "A single 1 Ampere fuse"
+   ],
+   "answer": [
+    1
+   ],
+   "explanation": "The DMM has a 10 A and a 2 A fuse, both 600 V rated."
+  },
+  {
+   "stableKey": "elec-b-q16",
+   "scope": "FINAL",
+   "prompt": "What should the resistance of good test leads be when their tips touch?",
+   "options": [
+    "No more than about 0.1 to 0.2 Ohm",
+    "OL",
+    "Exactly 10 Ohms",
+    "0 to 1 kilohm"
+   ],
+   "answer": [
+    0
+   ],
+   "explanation": "Touch the tips together; resistance should be no more than 0.1 to 0.2 Ohm."
+  },
+  {
+   "stableKey": "elec-b-q17",
+   "scope": "FINAL",
+   "prompt": "Why can you use the DMM to check its own fuses?",
+   "options": [
+    "The fuses are outside the meter",
+    "The DMM has a fuse tester",
+    "You cannot",
+    "The resistance ranges are not affected by a blown fuse"
+   ],
+   "answer": [
+    3
+   ],
+   "explanation": "The resistance ranges work even when a fuse is blown."
+  },
+  {
+   "stableKey": "elec-b-q18",
+   "scope": "FINAL",
+   "prompt": "What does the Insta-Ohms indicator help you do?",
+   "options": [
+    "Test the battery",
+    "Measure AC current",
+    "Quickly check continuity in cables and connectors",
+    "Zero the ammeter"
+   ],
+   "answer": [
+    2
+   ],
+   "explanation": "It appears when resistance is under twice the range maximum, a quick continuity check."
+  },
+  {
+   "stableKey": "elec-b-q19",
+   "scope": "FINAL",
+   "prompt": "What current range can the clamp-on ammeter measure on its own?",
+   "options": [
+    "0.1 to 1 Ampere",
+    "1 to 1200 Amperes",
+    "1 to 10 Amperes",
+    "Up to 200 milliamperes"
+   ],
+   "answer": [
+    1
+   ],
+   "explanation": "It measures 1 to 1200 Amperes, and .1 to 1 Ampere when used with the DMM."
+  },
+  {
+   "stableKey": "elec-b-q20",
+   "scope": "FINAL",
+   "prompt": "What is a key advantage of measuring current inductively with the clamp-on ammeter?",
+   "options": [
+    "You do not have to break the circuit",
+    "It is more precise than the DMM at low current",
+    "It measures resistance too",
+    "It needs no batteries"
+   ],
+   "answer": [
+    0
+   ],
+   "explanation": "Inductive measurement means the circuit stays connected."
+  },
+  {
+   "stableKey": "elec-b-q21",
+   "scope": "FINAL",
+   "prompt": "What powers the clamp-on ammeter?",
+   "options": [
+    "The machine battery",
+    "Solar cells",
+    "Four AA batteries",
+    "A 9 Volt battery"
+   ],
+   "answer": [
+    2
+   ],
+   "explanation": "It uses four AA 1.5 Volt batteries; do not mix alkaline with mercury."
+  },
+  {
+   "stableKey": "elec-b-q22",
+   "scope": "FINAL",
+   "prompt": "Before taking a DC reading, how long should the clamp-on ammeter warm up?",
+   "options": [
+    "No warm-up",
+    "10 minutes",
+    "60 seconds",
+    "5 seconds"
+   ],
+   "answer": [
+    2
+   ],
+   "explanation": "Allow 60 seconds in the ON position before use."
+  },
+  {
+   "stableKey": "elec-b-q23",
+   "scope": "FINAL",
+   "prompt": "How do you zero the ammeter before a DC reading?",
+   "options": [
+    "Clamp it around the wire and press zero",
+    "Touch the jaws to ground",
+    "Turn it off and on",
+    "Hold the closed jaws 2 to 4 inches from the conductor at a right angle and turn the zero dial"
+   ],
+   "answer": [
+    3
+   ],
+   "explanation": "Zeroing near the measuring point compensates for stray magnetic fields."
+  },
+  {
+   "stableKey": "elec-b-q24",
+   "scope": "FINAL",
+   "prompt": "What should you do if the ammeter core is magnetized and will not zero?",
+   "options": [
+    "Use the AC mode",
+    "Turn the meter off and on several times to demagnetize it, then zero again",
+    "Heat the jaws",
+    "Replace the meter"
+   ],
+   "answer": [
+    1
+   ],
+   "explanation": "Surges of DC can magnetize the core; cycling the meter demagnetizes it."
+  },
+  {
+   "stableKey": "elec-b-q25",
+   "scope": "FINAL",
+   "prompt": "What is the largest wire the clamp-on ammeter should measure?",
+   "options": [
+    ".75 inch (19 mm)",
+    "Any size",
+    "2 inch",
+    "1.5 inch"
+   ],
+   "answer": [
+    0
+   ],
+   "explanation": "Larger wires keep the jaws from closing and give faulty readings."
+  },
+  {
+   "stableKey": "elec-b-q26",
+   "scope": "FINAL",
+   "prompt": "A minus sign in front of the clamp-on ammeter reading means...",
+   "options": [
+    "The battery is low",
+    "Current flows opposite to the arrow on the ammeter",
+    "AC is present",
+    "The reading is invalid"
+   ],
+   "answer": [
+    1
+   ],
+   "explanation": "It shows current flowing against the direction of the arrow."
+  },
+  {
+   "stableKey": "elec-b-q27",
+   "scope": "FINAL",
+   "prompt": "Why must the ammeter jaws be kept clean?",
+   "options": [
+    "For appearance",
+    "To stop corrosion of the batteries",
+    "They must close completely for an accurate reading",
+    "To keep the display clear"
+   ],
+   "answer": [
+    2
+   ],
+   "explanation": "Dirt that keeps the jaws apart causes inaccurate readings."
+  }
+ ]
+}

@@ -7,6 +7,7 @@ import { notifyAdminsAndManagers, notifyUser } from "@/lib/notifications/service
 import { audit, can, checkId, iso, myEmployee, notFound, requireTraining, settingsFor, userNames } from "@/lib/training/access";
 import { lessonOrder } from "@/lib/training/content";
 import {
+  courseIsOpen, openCourseIds,
   attemptsLeft, certificateNumber, chaptersOf, FINAL_QUIZ_SIZE, fullName, heartbeatSeconds, markQuiz, MIN_FINAL_QUESTIONS, nextCardBox, PRE_ASSESSMENT_SIZE, revisionLabel, shuffle, addDays,
 } from "@/lib/training/model";
 
@@ -26,16 +27,29 @@ async function requireEmployee(ctx: RequestContext): Promise<TrainingEmployee> {
   return e;
 }
 
-async function visibleCourse(companyId: string, courseId: string, employeeId: string | null, preview: boolean) {
+/** Courses this employee may open (null = all published). See openCourseIds. */
+async function openCoursesFor(employee: TrainingEmployee | null): Promise<Set<string> | null> {
+  if (!employee || employee.courseAccess !== "SELECTED") return null;
+  const [position, enrolments] = await Promise.all([
+    employee.positionId ? prisma.trainingPosition.findUnique({ where: { id: employee.positionId }, select: { requiredCourseIds: true } }) : null,
+    prisma.trainingEnrolment.findMany({ where: { employeeId: employee.id, status: { not: "WITHDRAWN" } }, select: { courseId: true } }),
+  ]);
+  return openCourseIds(employee, position?.requiredCourseIds ?? [], enrolments.map((e) => e.courseId));
+}
+
+async function visibleCourse(companyId: string, courseId: string, employee: TrainingEmployee | null, preview: boolean) {
   checkId(courseId, "course");
   const c = await prisma.trainingCourse.findFirst({ where: { id: courseId, companyId } });
   if (!c) notFound("course");
-  if (c.status === "PUBLISHED") return c;
-  if (c.status === "ARCHIVED" && employeeId) {
-    const en = await prisma.trainingEnrolment.findUnique({ where: { employeeId_courseId: { employeeId, courseId } } });
+  if (preview && c.liveRevisionId) return c;
+  if (c.status === "PUBLISHED") {
+    if (courseIsOpen(await openCoursesFor(employee), c.id)) return c;
+    throw new TrainingError("NOT_OPEN", "This course is not switched on for you. Ask your manager or a Company Admin if you need it.", 403);
+  }
+  if (c.status === "ARCHIVED" && employee) {
+    const en = await prisma.trainingEnrolment.findUnique({ where: { employeeId_courseId: { employeeId: employee.id, courseId } } });
     if (en && en.status !== "WITHDRAWN") return c;
   }
-  if (preview && c.liveRevisionId) return c;
   notFound("course");
 }
 
@@ -57,12 +71,14 @@ export async function catalogue(ctx: RequestContext) {
     select: { id: true, code: true, title: true, group: true, status: true, completionMode: true, liveRevisionId: true, coverMime: true, finishBy: true },
     orderBy: [{ group: "asc" }, { title: "asc" }],
   });
-  const revIds = courses.map((c) => c.liveRevisionId).filter((v): v is string => !!v);
+  const open = await openCoursesFor(employee);
+  const shown = courses.filter((c) => c.status !== "PUBLISHED" || courseIsOpen(open, c.id));
+  const revIds = shown.map((c) => c.liveRevisionId).filter((v): v is string => !!v);
   const lessons = await prisma.trainingLesson.findMany({ where: { revisionId: { in: revIds } }, select: { revisionId: true, stableKey: true, estMinutes: true, chapterTitle: true }, orderBy: lessonOrder });
   const byRev = new Map<string, typeof lessons>();
   for (const l of lessons) { const a = byRev.get(l.revisionId) ?? []; a.push(l); byRev.set(l.revisionId, a); }
   const certs = employee ? await prisma.trainingCertificate.findMany({ where: { employeeId: employee.id, status: { in: ["VALID", "PENDING"] } }, select: { courseId: true, status: true, certNo: true } }) : [];
-  const items = courses.map((c) => {
+  const items = shown.map((c) => {
     const ls = byRev.get(c.liveRevisionId ?? "") ?? [];
     const keys = new Set(ls.map((l) => l.stableKey));
     const en = enrolments.find((e) => e.courseId === c.id);
@@ -85,7 +101,7 @@ export async function catalogue(ctx: RequestContext) {
   const cardsDue = employee ? await cardsDueCount(employee.id) : 0;
   return {
     employee: employee ? { id: employee.id, name: fullName(employee), position: position?.name ?? "" } : null,
-    items, resume, cardsDue,
+    items, resume, cardsDue, limited: open !== null,
     totals: { lessons: items.reduce((n, i) => n + (i.status ? i.lessons : 0), 0), done: items.reduce((n, i) => n + i.done, 0), certificates: certs.filter((c) => c.status === "VALID").length, pending: certs.filter((c) => c.status === "PENDING").length },
     canPreview: can(ctx, "TRAINING_CONTENT_EDIT"),
   };
@@ -98,7 +114,7 @@ export async function catalogue(ctx: RequestContext) {
 export async function courseView(ctx: RequestContext, courseId: string) {
   const companyId = learnerCtx(ctx);
   const employee = await myEmployee(ctx);
-  const course = await visibleCourse(companyId, courseId, employee?.id ?? null, can(ctx, "TRAINING_CONTENT_EDIT"));
+  const course = await visibleCourse(companyId, courseId, employee, can(ctx, "TRAINING_CONTENT_EDIT"));
   const revision = course.liveRevisionId ? await prisma.trainingRevision.findUnique({ where: { id: course.liveRevisionId } }) : null;
   if (!revision) notFound("course");
   const [lessons, questionCounts] = await Promise.all([
@@ -171,7 +187,7 @@ async function ensureEnrolment(ctx: RequestContext, companyId: string, employee:
 export async function startCourse(ctx: RequestContext, courseId: string) {
   const companyId = learnerCtx(ctx, "WRITE");
   const employee = await requireEmployee(ctx);
-  const course = await visibleCourse(companyId, courseId, employee.id, false);
+  const course = await visibleCourse(companyId, courseId, employee, false);
   const en = await ensureEnrolment(ctx, companyId, employee, course);
   return { enrolmentId: en.id };
 }
@@ -184,7 +200,7 @@ export async function lessonView(ctx: RequestContext, courseId: string, lessonKe
   const companyId = learnerCtx(ctx);
   const employee = await myEmployee(ctx);
   const preview = can(ctx, "TRAINING_CONTENT_EDIT");
-  const course = await visibleCourse(companyId, courseId, employee?.id ?? null, preview);
+  const course = await visibleCourse(companyId, courseId, employee, preview);
   if (!course.liveRevisionId) notFound("lesson");
   const lessons = await prisma.trainingLesson.findMany({ where: { revisionId: course.liveRevisionId }, orderBy: lessonOrder, select: { stableKey: true, title: true, chapterKey: true, chapterTitle: true } });
   const idx = lessons.findIndex((l) => l.stableKey === lessonKey);
@@ -380,7 +396,7 @@ async function requestCertificate(ctx: RequestContext, companyId: string, employ
 export async function askMentor(ctx: RequestContext, courseId: string, lessonKey: string, raw: unknown) {
   const companyId = learnerCtx(ctx, "WRITE");
   const employee = await requireEmployee(ctx);
-  const course = await visibleCourse(companyId, courseId, employee.id, false);
+  const course = await visibleCourse(companyId, courseId, employee, false);
   const question = z.object({ question: z.string().trim().min(5, "Type your question.").max(1500) }).parse(raw).question;
   const lesson = course.liveRevisionId ? await prisma.trainingLesson.findFirst({ where: { revisionId: course.liveRevisionId, stableKey: lessonKey }, select: { title: true } }) : null;
   if (!lesson) notFound("lesson");

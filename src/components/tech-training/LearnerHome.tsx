@@ -12,7 +12,7 @@ type Item = {
 };
 type Data = {
   employee: { id: string; name: string; position: string } | null; items: Item[]; resume: { courseId: string; courseTitle: string; lessonKey: string; lessonTitle: string } | null; cardsDue: number;
-  totals: { lessons: number; done: number; certificates: number; pending: number }; canPreview: boolean;
+  totals: { lessons: number; done: number; certificates: number; pending: number }; canPreview: boolean; limited?: boolean;
 };
 
 // Tech Training home (2026-11-28): the learner's courses (assigned and required first), resume, revision cards, and every published course.
@@ -54,11 +54,11 @@ export function LearnerHome() {
       <div className="tt-bar">
         <div className="tt-seg" role="group" aria-label="Show">
           <button type="button" aria-pressed={view === "mine"} onClick={() => setView("mine")}>My training</button>
-          <button type="button" aria-pressed={view === "all"} onClick={() => setView("all")}>All courses</button>
+          <button type="button" aria-pressed={view === "all"} onClick={() => setView("all")}>{data.limited ? "Courses open to me" : "All courses"}</button>
         </div>
         <label className="search-control tt-grow" style={{ maxWidth: 380 }}><Search size={15} /><input aria-label="Search courses" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search courses" /></label>
       </div>
-      {shown.length === 0 && <div className="tt-card tt-empty">{view === "mine" ? "Nothing assigned to you yet. Open All courses to start one yourself." : "No courses match."}</div>}
+      {shown.length === 0 && <div className="tt-card tt-empty">{view === "mine" ? `Nothing assigned to you yet. Open ${data.limited ? "Courses open to me" : "All courses"} to start one yourself.` : query ? "No courses match." : data.limited ? "No courses are switched on for you yet. Ask your manager or a Company Admin." : "No courses match."}</div>}
       {groups.map((g) => (
         <section key={g} className="tt">
           <h2 style={{ margin: "6px 0 0", fontSize: 16 }}>{g}</h2>

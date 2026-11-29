@@ -1,0 +1,455 @@
+{
+ "course": "elec-d",
+ "questions": [
+  {
+   "stableKey": "elec-d-q01",
+   "scope": "FINAL",
+   "prompt": "What does the starting system convert electrical energy into?",
+   "options": [
+    "Mechanical energy to crank the engine",
+    "Light",
+    "Heat",
+    "Hydraulic pressure"
+   ],
+   "answer": [
+    0
+   ],
+   "explanation": "The starting system cranks the engine using energy stored in the batteries."
+  },
+  {
+   "stableKey": "elec-d-q02",
+   "scope": "FINAL",
+   "prompt": "What does the start relay allow?",
+   "options": [
+    "The alternator to charge",
+    "The lights to work with the key off",
+    "The key switch to control the high starter current using low current through the relay coil",
+    "Jump starting"
+   ],
+   "answer": [
+    2
+   ],
+   "explanation": "Using low coil current extends key start switch life."
+  },
+  {
+   "stableKey": "elec-d-q03",
+   "scope": "FINAL",
+   "prompt": "How many current paths does the Caterpillar starting circuit have?",
+   "options": [
+    "Eight",
+    "Two",
+    "Four",
+    "One"
+   ],
+   "answer": [
+    2
+   ],
+   "explanation": "It is a series-parallel circuit with four current paths."
+  },
+  {
+   "stableKey": "elec-d-q04",
+   "scope": "FINAL",
+   "prompt": "What sound is heard first when the key is turned to START in a normal circuit?",
+   "options": [
+    "The start relay closing with a click",
+    "Chattering",
+    "No sound",
+    "Grinding"
+   ],
+   "answer": [
+    0
+   ],
+   "explanation": "The start relay clicks, then the starter solenoid makes its own sound."
+  },
+  {
+   "stableKey": "elec-d-q05",
+   "scope": "FINAL",
+   "prompt": "No sound at all with the key in START may indicate...",
+   "options": [
+    "Overcharging",
+    "A bad start relay coil or no power to the start relay",
+    "Worn ring gear",
+    "A weak starter motor only"
+   ],
+   "answer": [
+    1
+   ],
+   "explanation": "The course lists a bad start relay coil or no power to the relay."
+  },
+  {
+   "stableKey": "elec-d-q06",
+   "scope": "FINAL",
+   "prompt": "The start relay clicks but nothing else happens. The problem is likely in...",
+   "options": [
+    "The start relay contacts, starter solenoid, or low batteries",
+    "The EMS",
+    "The alternator",
+    "The lighting circuit"
+   ],
+   "answer": [
+    0
+   ],
+   "explanation": "A click with no other sound points to these areas."
+  },
+  {
+   "stableKey": "elec-d-q07",
+   "scope": "FINAL",
+   "prompt": "A repeated clicking or chatter in START suggests...",
+   "options": [
+    "A short in the lighting circuit",
+    "A good system",
+    "A loose alternator belt",
+    "An open solenoid hold-in coil or low cranking voltage"
+   ],
+   "answer": [
+    3
+   ],
+   "explanation": "Chatter means the solenoid gets current but cannot hold."
+  },
+  {
+   "stableKey": "elec-d-q08",
+   "scope": "FINAL",
+   "prompt": "A grinding sound between pinion and ring gear may indicate...",
+   "options": [
+    "Overcharging",
+    "An open disconnect switch",
+    "Wrong or misadjusted parts, or a weak pull-in coil or badly worn gears",
+    "A low battery only"
+   ],
+   "answer": [
+    2
+   ],
+   "explanation": "The course lists incorrect parts, misadjustment, weak pull-in coil or worn gears."
+  },
+  {
+   "stableKey": "elec-d-q09",
+   "scope": "FINAL",
+   "prompt": "Why does cranking voltage vary with ambient temperature?",
+   "options": [
+    "The starter changes speed",
+    "Wires get longer",
+    "It does not vary",
+    "Battery capacity is reduced at colder temperatures"
+   ],
+   "answer": [
+    3
+   ],
+   "explanation": "Use the temperature chart to interpret cranking voltage."
+  },
+  {
+   "stableKey": "elec-d-q10",
+   "scope": "FINAL",
+   "prompt": "Typical maximum cranking current for a 24 Volt system is about...",
+   "options": [
+    "7500 Amperes",
+    "750 Amperes",
+    "10 Amperes",
+    "75 Amperes"
+   ],
+   "answer": [
+    1
+   ],
+   "explanation": "Typical maximum currents are 750 A for 24 V systems; stop the test if exceeded."
+  },
+  {
+   "stableKey": "elec-d-q11",
+   "scope": "FINAL",
+   "prompt": "Maximum allowable voltage drop from battery NEG to starter NEG while cranking, 24 V system?",
+   "options": [
+    "4.0 Volts",
+    "1.4 Volts",
+    "0.1 Volt",
+    "10 Volts"
+   ],
+   "answer": [
+    1
+   ],
+   "explanation": "1.4 V in a 24 V system and 0.7 V in a 12 V system."
+  },
+  {
+   "stableKey": "elec-d-q12",
+   "scope": "FINAL",
+   "prompt": "Maximum allowable voltage drop across the disconnect switch while cranking, 24 V system?",
+   "options": [
+    "0.05 Volt",
+    "3.0 Volts",
+    "12 Volts",
+    "1.0 Volt"
+   ],
+   "answer": [
+    3
+   ],
+   "explanation": "1.0 V in a 24 V system and 0.5 V in a 12 V system."
+  },
+  {
+   "stableKey": "elec-d-q13",
+   "scope": "FINAL",
+   "prompt": "Excessive voltage drops in the starting circuit are usually caused by...",
+   "options": [
+    "A new starter",
+    "Too much battery capacity",
+    "Cold oil only",
+    "Loose or corroded connections or defective switch contacts"
+   ],
+   "answer": [
+    3
+   ],
+   "explanation": "The course names loose or corroded connections and bad contacts."
+  },
+  {
+   "stableKey": "elec-d-q14",
+   "scope": "FINAL",
+   "prompt": "If voltages are within spec but the engine still will not crank, what should you check?",
+   "options": [
+    "The lights",
+    "Nothing else",
+    "Mechanical problems, using an engine turning tool to rotate the crankshaft",
+    "The radio"
+   ],
+   "answer": [
+    2
+   ],
+   "explanation": "A crankshaft that is very hard to turn points to seizure or other mechanical faults."
+  },
+  {
+   "stableKey": "elec-d-q15",
+   "scope": "FINAL",
+   "prompt": "A resistance fault between the starter ground stud and ground typically causes...",
+   "options": [
+    "Lights to flash",
+    "The engine to crank more slowly than normal",
+    "Overcharging",
+    "No effect"
+   ],
+   "answer": [
+    1
+   ],
+   "explanation": "This is a common problem the course highlights."
+  },
+  {
+   "stableKey": "elec-d-q16",
+   "scope": "FINAL",
+   "prompt": "What are the two functions of the charging system?",
+   "options": [
+    "Recharge the batteries and supply the machine's electrical loads",
+    "Light the cab and sound the horn",
+    "Monitor oil and coolant",
+    "Crank the engine and cool it"
+   ],
+   "answer": [
+    0
+   ],
+   "explanation": "The charging system recharges the batteries and powers electrical devices."
+  },
+  {
+   "stableKey": "elec-d-q17",
+   "scope": "FINAL",
+   "prompt": "In which order does the alternator develop regulated DC?",
+   "options": [
+    "Regulation, AC, DC",
+    "3-phase AC, rectification to pulsating DC, voltage regulation",
+    "Battery, diode, AC",
+    "DC, then AC, then regulation"
+   ],
+   "answer": [
+    1
+   ],
+   "explanation": "Generation of 3-phase AC, rectification by diodes, then regulation."
+  },
+  {
+   "stableKey": "elec-d-q18",
+   "scope": "FINAL",
+   "prompt": "How does the voltage regulator control output voltage?",
+   "options": [
+    "By switching off the batteries",
+    "By adding resistance to the output wire",
+    "By changing engine speed",
+    "By varying the duty cycle of the alternator field current"
+   ],
+   "answer": [
+    3
+   ],
+   "explanation": "More ON time raises output voltage; less lowers it."
+  },
+  {
+   "stableKey": "elec-d-q19",
+   "scope": "FINAL",
+   "prompt": "What does the EMS monitor to check the charging system?",
+   "options": [
+    "Starter current",
+    "The R terminal output frequency of the alternator",
+    "Belt tension",
+    "Battery temperature"
+   ],
+   "answer": [
+    1
+   ],
+   "explanation": "If the frequency at terminal R falls below 94 Hz, the alternator warning comes on."
+  },
+  {
+   "stableKey": "elec-d-q20",
+   "scope": "FINAL",
+   "prompt": "Which DMM setting should be used to measure the alternator R terminal output?",
+   "options": [
+    "DC Volts, which reads average voltage",
+    "AC Volts",
+    "AC Amps",
+    "Resistance"
+   ],
+   "answer": [
+    0
+   ],
+   "explanation": "AC settings are calibrated for sine waves, not square waves; DC reads the average."
+  },
+  {
+   "stableKey": "elec-d-q21",
+   "scope": "FINAL",
+   "prompt": "Why should the engine ground cable never be left disconnected?",
+   "options": [
+    "The starter would overspeed",
+    "Charging current would return through the engine main bearings and damage them",
+    "It has no effect",
+    "The lights would be brighter"
+   ],
+   "answer": [
+    1
+   ],
+   "explanation": "An open ground cable sends current through the bearings."
+  },
+  {
+   "stableKey": "elec-d-q22",
+   "scope": "FINAL",
+   "prompt": "Low electrolyte in all battery cells is usually caused by...",
+   "options": [
+    "Excessive charging voltage",
+    "Cold weather",
+    "A weak starter",
+    "A loose connector"
+   ],
+   "answer": [
+    0
+   ],
+   "explanation": "Overcharging (above 30 V on 24 V systems) breaks water into hydrogen and oxygen."
+  },
+  {
+   "stableKey": "elec-d-q23",
+   "scope": "FINAL",
+   "prompt": "What is load dumping?",
+   "options": [
+    "Tripping the breaker deliberately",
+    "Draining the batteries",
+    "Removing accessories",
+    "A high voltage spike when the alternator is suddenly disconnected from its load"
+   ],
+   "answer": [
+    3
+   ],
+   "explanation": "The spike can exceed 150 V; it can be caused by opening the disconnect switch with the engine running."
+  },
+  {
+   "stableKey": "elec-d-q24",
+   "scope": "FINAL",
+   "prompt": "A tripped alternator breaker most probably indicates...",
+   "options": [
+    "A slipping belt",
+    "A short-to-ground in the alternator or alternator output wire",
+    "A flat battery",
+    "Normal operation"
+   ],
+   "answer": [
+    1
+   ],
+   "explanation": "The breaker opens on a fault in the charging circuit."
+  },
+  {
+   "stableKey": "elec-d-q25",
+   "scope": "FINAL",
+   "prompt": "During the charging test, when must the initial output current be read?",
+   "options": [
+    "Immediately after engine RPM reaches high idle",
+    "At low idle",
+    "After 10 minutes",
+    "With the engine off"
+   ],
+   "answer": [
+    0
+   ],
+   "explanation": "Even a few seconds' delay may lower the reading."
+  },
+  {
+   "stableKey": "elec-d-q26",
+   "scope": "FINAL",
+   "prompt": "After about 10 minutes at high idle, charging current should be...",
+   "options": [
+    "Zero",
+    "Full rated output",
+    "10 Amperes or less",
+    "Over 100 Amperes"
+   ],
+   "answer": [
+    2
+   ],
+   "explanation": "Current drops below 10 A and voltage levels out within spec."
+  },
+  {
+   "stableKey": "elec-d-q27",
+   "scope": "FINAL",
+   "prompt": "Where should the clamp-on ammeter be placed on the alternator output lead?",
+   "options": [
+    "At least 6 inches from the alternator",
+    "Touching the alternator",
+    "On the ground cable",
+    "Anywhere"
+   ],
+   "answer": [
+    0
+   ],
+   "explanation": "Keep it at least 6\" away to avoid the alternator's magnetic field."
+  },
+  {
+   "stableKey": "elec-d-q28",
+   "scope": "FINAL",
+   "prompt": "Some alternator failures give no EMS warning. Which example does the course give?",
+   "options": [
+    "A completely seized alternator",
+    "A broken belt",
+    "A failure in one of the two phases not sampled for terminal R",
+    "No output at all"
+   ],
+   "answer": [
+    2
+   ],
+   "explanation": "Output current may drop while terminal R still looks normal."
+  },
+  {
+   "stableKey": "elec-d-q29",
+   "scope": "FINAL",
+   "prompt": "An open in the voltage regulator causes...",
+   "options": [
+    "Overcharging",
+    "No effect",
+    "No alternator output, as field current stops",
+    "Higher output"
+   ],
+   "answer": [
+    2
+   ],
+   "explanation": "An open in the field winding has the same effect."
+  },
+  {
+   "stableKey": "elec-d-q30",
+   "scope": "FINAL",
+   "prompt": "The voltage drop limits for a 12 Volt charging circuit compared with a 24 Volt one are...",
+   "options": [
+    "The same",
+    "Double",
+    "Not specified",
+    "Exactly half"
+   ],
+   "answer": [
+    3
+   ],
+   "explanation": "The course says 12 V limits are exactly half the 24 V values."
+  }
+ ]
+}
