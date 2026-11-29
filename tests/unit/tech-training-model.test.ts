@@ -163,6 +163,13 @@ describe("Tech Training: imports", () => {
       const quiz = JSON.parse(readFileSync(path.join(process.cwd(), `training-seed/cat-basics/quiz/${c.id}.json`), "utf8")) as { questions: Array<{ options: string[]; answer: number[] }> };
       expect(quiz.questions.length).toBeGreaterThanOrEqual(25);
       expect(quiz.questions.every((q) => q.answer.every((a) => a < q.options.length))).toBe(true);
+      // Every picture in the diagram pack points at a real page and a picture that is in the pack.
+      const img = JSON.parse(readFileSync(path.join(process.cwd(), `training-seed/cat-basics/img/${c.id}.json`), "utf8")) as { pages: Record<string, string>; img: Record<string, string> };
+      const pageKeys = new Set(ls.flatMap((l) => l.pages.map((_, i) => `${l.stableKey}|${i}`)));
+      expect(Object.keys(img.pages).length).toBeGreaterThan(ls.reduce((n, l) => n + l.pages.length, 0) * 0.6);
+      expect(Object.entries(img.pages).every(([k, name]) => pageKeys.has(k) && img.img[name]?.startsWith("data:image/jpeg;base64,"))).toBe(true);
+      // Answer options from the old guided-practice screens no longer leak into the lesson text.
+      expect(ls.every((l) => l.pages.every((p) => !/^\d[A-Z]/m.test(p.replace(/^2I = 2E \/ R$/m, ""))))).toBe(true);
     }
     const hyd3 = all[6];
     expect(new Set(hyd3.map((l) => l.stableKey)).size).toBe(hyd3.length);
