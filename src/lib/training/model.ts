@@ -537,18 +537,29 @@ export function toCsv(header: string[], rows: unknown[][]): string {
 // Per-employee course access
 // ---------------------------------------------------------------------------
 
-export type CourseAccessRule = { courseAccess: "ALL" | "SELECTED"; allowedCourseIds: string[] };
+export type CourseAccessRule = { courseAccess: "ALL" | "SELECTED"; allowedCourseIds: string[]; excludedCourseIds?: string[] };
+/** only: null = every published course; closed: courses switched off for this person (they win over everything). */
+export type OpenCourses = { only: Set<string> | null; closed: Set<string> };
 
-/**
- * Courses an employee may open: null means every published course. With SELECTED, the ticked courses plus the
- * courses their position requires and any course they have been assigned (not withdrawn) — an admin never has
- * to tick a course twice for it to work.
- */
-export function openCourseIds(rule: CourseAccessRule, requiredIds: string[], enrolledIds: string[]): Set<string> | null {
-  if (rule.courseAccess !== "SELECTED") return null;
-  return new Set([...rule.allowedCourseIds, ...requiredIds, ...enrolledIds]);
+/** The position's required courses minus the ones switched off for this person. */
+export function requiredFor(positionRequired: string[] | null | undefined, excluded: string[] | null | undefined): string[] {
+  const off = new Set(excluded ?? []);
+  return (positionRequired ?? []).filter((id) => !off.has(id));
 }
 
-export function courseIsOpen(open: Set<string> | null, courseId: string): boolean {
-  return open === null || open.has(courseId);
+/**
+ * Courses an employee may open. ALL: every published course. SELECTED: the ticked courses plus the courses their
+ * position requires and any course they have been assigned (not withdrawn) — an admin never has to tick a course
+ * twice for it to work. Either way, a course switched off for the person stays closed, required or not.
+ */
+export function openCourseIds(rule: CourseAccessRule, requiredIds: string[], enrolledIds: string[]): OpenCourses {
+  const closed = new Set(rule.excludedCourseIds ?? []);
+  if (rule.courseAccess !== "SELECTED") return { only: null, closed };
+  return { only: new Set([...rule.allowedCourseIds, ...requiredIds, ...enrolledIds].filter((id) => !closed.has(id))), closed };
+}
+
+export function courseIsOpen(open: OpenCourses | null, courseId: string): boolean {
+  if (!open) return true;
+  if (open.closed.has(courseId)) return false;
+  return open.only === null || open.only.has(courseId);
 }

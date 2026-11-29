@@ -16,7 +16,8 @@ Tech Training: per-employee course access, and Electrical A-D courses
   for you"); learners with limited access see "Courses open to me".
 - Seed: Fundamentals of Electrical Systems Parts A-D (elec-a..d) extracted from the Cat CD-ROMs - 59 lessons,
   ~680 pages of text, covers, and a final quiz pool per course (27-30 questions). Course manager offers them under
-  "Cat Basics courses ready to import". CD diagrams are not placed yet (see training-seed/cat-basics/README.md).
+  "Cat Basics courses ready to import", with the CD diagrams placed on 578 pages (img/elec-a..d.json, matched
+  by narration length and checked visually).
 - PDF import retries once if pdf.js fails to start on the first call.
 - Migration 20261129090000_training_course_access. Tests: tech-training-model (course access, seed checks).
 

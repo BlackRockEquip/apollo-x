@@ -7,7 +7,7 @@ import { notifyAdminsAndManagers, notifyUser } from "@/lib/notifications/service
 import { audit, can, checkId, iso, myEmployee, notFound, requireTraining, settingsFor, userNames } from "@/lib/training/access";
 import { lessonOrder } from "@/lib/training/content";
 import {
-  courseIsOpen, openCourseIds,
+  courseIsOpen, openCourseIds, requiredFor, type OpenCourses,
   attemptsLeft, certificateNumber, chaptersOf, FINAL_QUIZ_SIZE, fullName, heartbeatSeconds, markQuiz, MIN_FINAL_QUESTIONS, nextCardBox, PRE_ASSESSMENT_SIZE, revisionLabel, shuffle, addDays,
 } from "@/lib/training/model";
 
@@ -27,14 +27,15 @@ async function requireEmployee(ctx: RequestContext): Promise<TrainingEmployee> {
   return e;
 }
 
-/** Courses this employee may open (null = all published). See openCourseIds. */
-async function openCoursesFor(employee: TrainingEmployee | null): Promise<Set<string> | null> {
-  if (!employee || employee.courseAccess !== "SELECTED") return null;
+/** Courses this employee may open (null = all published, nothing switched off). See openCourseIds. */
+async function openCoursesFor(employee: TrainingEmployee | null): Promise<OpenCourses | null> {
+  if (!employee) return null;
+  if (employee.courseAccess !== "SELECTED") return employee.excludedCourseIds.length ? openCourseIds(employee, [], []) : null;
   const [position, enrolments] = await Promise.all([
     employee.positionId ? prisma.trainingPosition.findUnique({ where: { id: employee.positionId }, select: { requiredCourseIds: true } }) : null,
     prisma.trainingEnrolment.findMany({ where: { employeeId: employee.id, status: { not: "WITHDRAWN" } }, select: { courseId: true } }),
   ]);
-  return openCourseIds(employee, position?.requiredCourseIds ?? [], enrolments.map((e) => e.courseId));
+  return openCourseIds(employee, requiredFor(position?.requiredCourseIds, employee.excludedCourseIds), enrolments.map((e) => e.courseId));
 }
 
 async function visibleCourse(companyId: string, courseId: string, employee: TrainingEmployee | null, preview: boolean) {
@@ -87,7 +88,7 @@ export async function catalogue(ctx: RequestContext) {
     return {
       id: c.id, code: c.code, title: c.title, group: c.group, archived: c.status === "ARCHIVED", finishBy: iso(c.finishBy), completionMode: c.completionMode, hasCover: !!c.coverMime,
       chapters: [...new Set(ls.map((l) => l.chapterTitle))].length, lessons: ls.length, minutes: ls.reduce((n, l) => n + l.estMinutes, 0),
-      done, pct: pct(done, ls.length), status: en?.status ?? null, dueDate: iso(en?.dueDate), required: !!position?.requiredCourseIds.includes(c.id), updateRequired: !!en?.updateRequired,
+      done, pct: pct(done, ls.length), status: en?.status ?? null, dueDate: iso(en?.dueDate), required: requiredFor(position?.requiredCourseIds, employee?.excludedCourseIds).includes(c.id), updateRequired: !!en?.updateRequired,
       certificate: cert ? { certNo: cert.certNo, status: cert.status } : null,
     };
   });

@@ -225,11 +225,25 @@ describe("Tech Training: access", () => {
 describe("per-employee course access", () => {
   it("ALL opens everything; SELECTED opens ticked, required and assigned courses only", async () => {
     const { openCourseIds, courseIsOpen } = await import("@/lib/training/model");
-    expect(openCourseIds({ courseAccess: "ALL", allowedCourseIds: ["a"] }, [], [])).toBeNull();
+    const all = openCourseIds({ courseAccess: "ALL", allowedCourseIds: ["a"] }, [], []);
+    expect(all.only).toBeNull();
+    expect(courseIsOpen(all, "anything")).toBe(true);
     expect(courseIsOpen(null, "anything")).toBe(true);
     const open = openCourseIds({ courseAccess: "SELECTED", allowedCourseIds: ["a", "b"] }, ["req"], ["assigned"]);
-    expect([...open!].sort()).toEqual(["a", "assigned", "b", "req"]);
+    expect([...open.only!].sort()).toEqual(["a", "assigned", "b", "req"]);
     expect(courseIsOpen(open, "c")).toBe(false);
     expect(courseIsOpen(open, "req")).toBe(true);
+  });
+  it("a course switched off for one person is closed and not required, whatever the position says", async () => {
+    const { openCourseIds, courseIsOpen, requiredFor } = await import("@/lib/training/model");
+    expect(requiredFor(["r1", "r2", "r3"], ["r2"])).toEqual(["r1", "r3"]);
+    expect(requiredFor(null, ["r2"])).toEqual([]);
+    const all = openCourseIds({ courseAccess: "ALL", allowedCourseIds: [], excludedCourseIds: ["r2"] }, requiredFor(["r1", "r2"], ["r2"]), []);
+    expect(courseIsOpen(all, "r1")).toBe(true);
+    expect(courseIsOpen(all, "r2")).toBe(false);
+    expect(courseIsOpen(all, "other")).toBe(true);
+    const sel = openCourseIds({ courseAccess: "SELECTED", allowedCourseIds: ["r2", "a"], excludedCourseIds: ["r2"] }, requiredFor(["r1", "r2"], ["r2"]), ["r2"]);
+    expect([...sel.only!].sort()).toEqual(["a", "r1"]);
+    expect(courseIsOpen(sel, "r2")).toBe(false);
   });
 });

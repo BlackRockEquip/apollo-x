@@ -8,12 +8,12 @@ import { useConfirmDialog } from "@/components/ConfirmDialog";
 import { checkSaIdNumber } from "@/lib/training/model";
 import { errText, initials, STATUS_LABEL, statusTone, tt } from "./api";
 
-type Row = { id: string; name: string; firstName: string; surname: string; email: string; employeeNo: string; idNumber: string; position: string; positionId: string | null; managerName: string; status: string; hasLogin: boolean; busy: number; waiting: number; certificates: number; overdue: number; required: number; requiredDone: number; current: string; currentStatus: string | null; courseAccess: "ALL" | "SELECTED"; allowedCourses: number | null };
+type Row = { id: string; name: string; firstName: string; surname: string; email: string; employeeNo: string; idNumber: string; position: string; positionId: string | null; managerName: string; status: string; hasLogin: boolean; busy: number; waiting: number; certificates: number; overdue: number; required: number; requiredDone: number; current: string; currentStatus: string | null; courseAccess: "ALL" | "SELECTED"; allowedCourses: number | null; switchedOff: number };
 type ListData = { items: Row[]; kpis: { active: number; busy: number; waiting: number; noLogin: number }; showIdNumbers: boolean };
 type Editor = { positions: Array<{ id: string; name: string; requiredCourseIds: string[] }>; courses: Array<{ id: string; title: string; code: string; group: string }>; users: Array<{ userId: string; name: string; email: string; role: string; linkedEmployeeId: string | null }>; approvers: Array<{ userId: string; name: string; role: string }>; canCreateLogin: boolean };
-type Form = { id: string | null; firstName: string; surname: string; idNumber: string; email: string; positionId: string; employeeNo: string; managerUserId: string; userId: string; notes: string; createLogin: boolean; enrolRequired: boolean; dueDays: number; courseAccess: "ALL" | "SELECTED"; allowedCourseIds: string[] };
+type Form = { id: string | null; firstName: string; surname: string; idNumber: string; email: string; positionId: string; employeeNo: string; managerUserId: string; userId: string; notes: string; createLogin: boolean; enrolRequired: boolean; dueDays: number; courseAccess: "ALL" | "SELECTED"; allowedCourseIds: string[]; excludedCourseIds: string[] };
 
-const blank: Form = { id: null, firstName: "", surname: "", idNumber: "", email: "", positionId: "", employeeNo: "", managerUserId: "", userId: "", notes: "", createLogin: false, enrolRequired: true, dueDays: 30, courseAccess: "ALL", allowedCourseIds: [] };
+const blank: Form = { id: null, firstName: "", surname: "", idNumber: "", email: "", positionId: "", employeeNo: "", managerUserId: "", userId: "", notes: "", createLogin: false, enrolRequired: true, dueDays: 30, courseAccess: "ALL", allowedCourseIds: [], excludedCourseIds: [] };
 
 // Employees (2026-11-28): the training register. Company Admins create and change profiles: Name, Surname, ID number, Position, Email.
 export function EmployeesWorkspace({ canEdit, canAssign }: { canEdit: boolean; canAssign: boolean }) {
@@ -46,8 +46,8 @@ export function EmployeesWorkspace({ canEdit, canAssign }: { canEdit: boolean; c
     setFormError("");
     if (!row) { setForm({ ...blank }); return; }
     try {
-      const e = await tt<{ firstName: string; surname: string; idNumber: string; email: string; positionId: string | null; employeeNo: string; managerUserId: string | null; userId: string | null; notes: string; courseAccess: "ALL" | "SELECTED"; allowedCourseIds: string[] }>(`employees/${row.id}`);
-      setForm({ ...blank, id: row.id, firstName: e.firstName, surname: e.surname, idNumber: e.idNumber, email: e.email, positionId: e.positionId ?? "", employeeNo: e.employeeNo, managerUserId: e.managerUserId ?? "", userId: e.userId ?? "", notes: e.notes, enrolRequired: false, courseAccess: e.courseAccess, allowedCourseIds: e.allowedCourseIds });
+      const e = await tt<{ firstName: string; surname: string; idNumber: string; email: string; positionId: string | null; employeeNo: string; managerUserId: string | null; userId: string | null; notes: string; courseAccess: "ALL" | "SELECTED"; allowedCourseIds: string[]; excludedCourseIds: string[] }>(`employees/${row.id}`);
+      setForm({ ...blank, id: row.id, firstName: e.firstName, surname: e.surname, idNumber: e.idNumber, email: e.email, positionId: e.positionId ?? "", employeeNo: e.employeeNo, managerUserId: e.managerUserId ?? "", userId: e.userId ?? "", notes: e.notes, enrolRequired: false, courseAccess: e.courseAccess, allowedCourseIds: e.allowedCourseIds, excludedCourseIds: e.excludedCourseIds ?? [] });
     } catch (err) { setError(errText(err, "Unable to open the profile.")); }
   }
 
@@ -56,8 +56,9 @@ export function EmployeesWorkspace({ canEdit, canAssign }: { canEdit: boolean; c
     setBusy(true); setFormError("");
     try {
       const body = { ...form, managerUserId: form.managerUserId || null, userId: form.userId || null };
-      const r = form.id ? await tt<{ enrolled: number }>(`employees/${form.id}`, { method: "PUT", body }) : await tt<{ enrolled: number }>("employees", { method: "POST", body });
-      setNotice(`${form.firstName} ${form.surname} saved${r.enrolled ? `, enrolled in ${r.enrolled} required course${r.enrolled === 1 ? "" : "s"}` : ""}.`);
+      const r = form.id ? await tt<{ enrolled: number; withdrawn?: number }>(`employees/${form.id}`, { method: "PUT", body }) : await tt<{ enrolled: number; withdrawn?: number }>("employees", { method: "POST", body });
+      const extra = [r.enrolled ? `enrolled in ${r.enrolled} required course${r.enrolled === 1 ? "" : "s"}` : "", r.withdrawn ? `${r.withdrawn} unfinished assignment${r.withdrawn === 1 ? "" : "s"} of switched-off courses withdrawn (progress kept)` : ""].filter(Boolean).join("; ");
+      setNotice(`${form.firstName} ${form.surname} saved${extra ? `, ${extra}` : ""}.`);
       setForm(null); await load(); tt<Editor>("employees/editor").then(setEditor).catch(() => {});
     } catch (e) { setFormError(errText(e, "Unable to save.")); }
     finally { setBusy(false); }
@@ -129,7 +130,7 @@ export function EmployeesWorkspace({ canEdit, canAssign }: { canEdit: boolean; c
                     <td className="tt-mono">{r.idNumber}</td>
                     <td>{r.position || <span className="tt-muted">—</span>}{r.managerName && <div className="tt-sub">Manager: {r.managerName}</div>}</td>
                     <td>{r.required ? <><span className="tt-mono">{r.requiredDone}/{r.required}</span><div className={`tt-meter ${r.requiredDone === r.required ? "done" : ""}`} style={{ width: 90, marginTop: 4 }}><i style={{ width: `${Math.round((100 * r.requiredDone) / r.required)}%` }} /></div></> : <span className="tt-muted">—</span>}</td>
-                    <td>{r.courseAccess === "ALL" ? <span className="tt-muted">All</span> : <span title="Ticked, required and assigned courses this person can open">{r.allowedCourses} of {editor?.courses.length ?? "…"}</span>}</td>
+                    <td>{r.courseAccess === "ALL" ? <span className="tt-muted">All</span> : <span title="Ticked, required and assigned courses this person can open">{r.allowedCourses} of {editor?.courses.length ?? "…"}</span>}{r.switchedOff > 0 && <span className="tt-pill" style={{ marginLeft: 6 }} title="Courses switched off for this person">{r.switchedOff} off</span>}</td>
                     <td>{r.current ? <>{r.current}<div>{r.currentStatus && <span className={`tt-pill ${statusTone(r.currentStatus)}`}>{STATUS_LABEL[r.currentStatus]}</span>}{r.overdue > 0 && <span className="tt-pill bad" style={{ marginLeft: 4 }}>{r.overdue} overdue</span>}</div></> : <span className="tt-muted">—</span>}</td>
                     <td>{r.certificates}</td>
                     <td>{r.hasLogin ? "Linked" : <span className="tt-muted">None</span>}</td>
@@ -158,13 +159,20 @@ export function EmployeesWorkspace({ canEdit, canAssign }: { canEdit: boolean; c
               <label className="tt-field full">ID number *<input className="tt-mono" value={form.idNumber} onChange={(e) => set({ idNumber: e.target.value })} inputMode="numeric" maxLength={16} />
                 {idCheck && <span className={idCheck.valid ? "ok" : "bad"}>{idCheck.valid ? `✓ Valid SA ID · born ${idCheck.birthDate}` : idCheck.message}</span>}</label>
               <label className="tt-field full">Position *<select value={form.positionId} onChange={(e) => set({ positionId: e.target.value })}><option value="">Choose…</option>{editor?.positions.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
-                <span className="hint">{position ? (position.requiredCourseIds.length ? `Required training: ${position.requiredCourseIds.map((id) => editor?.courses.find((c) => c.id === id)?.title).filter(Boolean).join(", ")}` : "This position has no required courses yet.") : editor && !editor.positions.length ? "Add positions under Tech Training > Training settings." : ""}</span></label>
+                <span className="hint">{position ? (position.requiredCourseIds.length ? `${position.requiredCourseIds.length} required course${position.requiredCourseIds.length === 1 ? "" : "s"}. You can switch any of them off for this person below.` : "This position has no required courses yet.") : editor && !editor.positions.length ? "Add positions under Tech Training > Training settings." : ""}</span></label>
               <label className="tt-field full">Email address *<input type="email" value={form.email} onChange={(e) => set({ email: e.target.value })} /></label>
               <label className="tt-field">Employee number<input value={form.employeeNo} onChange={(e) => set({ employeeNo: e.target.value })} /></label>
               <label className="tt-field">Manager (approves certificates)<select value={form.managerUserId} onChange={(e) => set({ managerUserId: e.target.value })}><option value="">Any manager or Company Admin</option>{editor?.approvers.map((a) => <option key={a.userId} value={a.userId}>{a.name}</option>)}</select></label>
               <label className="tt-field full">Flo X login<select value={form.userId} onChange={(e) => set({ userId: e.target.value, createLogin: false })}><option value="">Not linked</option>{editor?.users.filter((u) => !u.linkedEmployeeId || u.linkedEmployeeId === form.id).map((u) => <option key={u.userId} value={u.userId}>{u.name} · {u.email}</option>)}</select><span className="hint">Link the person&apos;s Flo X login so they can take courses.</span></label>
               {!form.userId && !form.id && editor?.canCreateLogin && <label className="tt-check full"><input type="checkbox" checked={form.createLogin} onChange={(e) => set({ createLogin: e.target.checked })} /><span><strong>Create a Flo X login (training only)</strong><small>A User login with only Tech Training switched on. They set a password with Forgot password on the sign-in page.</small></span></label>}
               <label className="tt-check full"><input type="checkbox" checked={form.enrolRequired} onChange={(e) => set({ enrolRequired: e.target.checked })} /><span><strong>Enrol in the required training for this position</strong><small>Due <input type="number" min={1} max={365} value={form.dueDays} onChange={(e) => set({ dueDays: Number(e.target.value) || 30 })} style={{ width: 60 }} aria-label="Days until due" /> days from today. Courses already assigned are left as they are.</small></span></label>
+              {position && editor && position.requiredCourseIds.length > 0 && (
+                <fieldset className="tt-section full">
+                  <legend>Required training</legend>
+                  <RequiredCourses position={position.name} courses={editor.courses} required={position.requiredCourseIds} off={form.excludedCourseIds} onChange={(ids) => set({ excludedCourseIds: ids })} />
+                  <span className="hint">A switched-off course is closed to this person and does not count as required for them. Unfinished assignments of it are withdrawn when you save; their progress is kept.</span>
+                </fieldset>
+              )}
               <fieldset className="tt-section full">
                 <legend>Course access</legend>
                 <div className="tt-choices" role="radiogroup" aria-label="Course access">
@@ -172,9 +180,9 @@ export function EmployeesWorkspace({ canEdit, canAssign }: { canEdit: boolean; c
                   <label className={`tt-choice${form.courseAccess === "SELECTED" ? " on" : ""}`}><input type="radio" name="courseAccess" checked={form.courseAccess === "SELECTED"} onChange={() => set({ courseAccess: "SELECTED" })} /><span><strong>Selected courses only</strong><small>Tick the courses this person may open.</small></span></label>
                 </div>
                 {form.courseAccess === "SELECTED" && editor && (
-                  <CoursePicker courses={editor.courses} value={form.allowedCourseIds} locked={position?.requiredCourseIds ?? []} onChange={(ids) => set({ allowedCourseIds: ids })} />
+                  <CoursePicker courses={editor.courses} value={form.allowedCourseIds} locked={(position?.requiredCourseIds ?? []).filter((id) => !form.excludedCourseIds.includes(id))} off={form.excludedCourseIds} onChange={(ids) => set({ allowedCourseIds: ids })} />
                 )}
-                {form.courseAccess === "SELECTED" && <span className="hint">Courses their position requires and courses assigned to them always stay open.</span>}
+                {form.courseAccess === "SELECTED" && <span className="hint">Required courses that are switched on, and courses assigned to them, always stay open.</span>}
               </fieldset>
               <label className="tt-field full">Notes<textarea value={form.notes} onChange={(e) => set({ notes: e.target.value })} rows={2} /></label>
               {formError && <div className="inline-error full">{formError}</div>}
@@ -225,9 +233,9 @@ export function EmployeesWorkspace({ canEdit, canAssign }: { canEdit: boolean; c
 
 
 /** Courses grouped by course group, with select-all per group. Locked ones (required by the position) show ticked and cannot be cleared. */
-function CoursePicker({ courses, value, locked, onChange }: { courses: Editor["courses"]; value: string[]; locked: string[]; onChange: (ids: string[]) => void }) {
+function CoursePicker({ courses, value, locked, off = [], onChange }: { courses: Editor["courses"]; value: string[]; locked: string[]; off?: string[]; onChange: (ids: string[]) => void }) {
   const groups = [...new Set(courses.map((c) => c.group || "Other"))];
-  const ticked = (id: string) => locked.includes(id) || value.includes(id);
+  const ticked = (id: string) => !off.includes(id) && (locked.includes(id) || value.includes(id));
   if (!courses.length) return <p className="tt-sub" style={{ margin: 0 }}>No published courses yet.</p>;
   return (
     <div className="tt-picker">
@@ -243,21 +251,49 @@ function CoursePicker({ courses, value, locked, onChange }: { courses: Editor["c
           return (
             <div key={g} className="tt-picker-group">
               <label className="tt-picker-row group">
-                <input type="checkbox" checked={on === inGroup.length} ref={(el) => { if (el) el.indeterminate = on > 0 && on < inGroup.length; }} onChange={(e) => onChange(e.target.checked ? [...new Set([...value, ...inGroup.map((c) => c.id)])] : value.filter((id) => !inGroup.some((c) => c.id === id)))} />
+                <input type="checkbox" checked={on === inGroup.length} ref={(el) => { if (el) el.indeterminate = on > 0 && on < inGroup.length; }} onChange={(e) => onChange(e.target.checked ? [...new Set([...value, ...inGroup.filter((c) => !off.includes(c.id)).map((c) => c.id)])] : value.filter((id) => !inGroup.some((c) => c.id === id)))} />
                 <span>{g}</span><span className="n">{on} of {inGroup.length}</span>
               </label>
               {inGroup.map((c) => {
-                const isLocked = locked.includes(c.id);
+                const isOff = off.includes(c.id);
+                const isLocked = isOff || locked.includes(c.id);
                 return (
-                  <label key={c.id} className={`tt-picker-row course${isLocked ? " locked" : ""}`} title={isLocked ? "Required for the position, always open" : undefined}>
+                  <label key={c.id} className={`tt-picker-row course${isLocked ? " locked" : ""}`} title={isOff ? "Switched off under Required training" : isLocked ? "Required for the position, always open" : undefined}>
                     <input type="checkbox" checked={ticked(c.id)} disabled={isLocked} onChange={(e) => onChange(e.target.checked ? [...value, c.id] : value.filter((x) => x !== c.id))} />
                     <span className="t">{c.title}</span>
-                    {isLocked && <span className="tt-pill wait">Required</span>}
+                    {isOff ? <span className="tt-pill">Switched off</span> : isLocked && <span className="tt-pill wait">Required</span>}
                     <span className="code">{c.code}</span>
                   </label>
                 );
               })}
             </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+/** The position's required courses with an on/off switch each: off = closed to this person and not required of them. */
+function RequiredCourses({ position, courses, required, off, onChange }: { position: string; courses: Editor["courses"]; required: string[]; off: string[]; onChange: (ids: string[]) => void }) {
+  const rows = required.map((id) => courses.find((c) => c.id === id) ?? { id, title: "Course not published", code: "", group: "" });
+  const on = rows.filter((c) => !off.includes(c.id)).length;
+  return (
+    <div className="tt-picker">
+      <div className="tt-picker-head">
+        <span className="tt-grow">Required for <b>{position}</b> · <b>{on}</b> of {rows.length} switched on</span>
+        {on < rows.length && <button type="button" className="tt-link" onClick={() => onChange(off.filter((id) => !required.includes(id)))}>Switch all on</button>}
+      </div>
+      <div className="tt-picker-list">
+        {rows.map((c) => {
+          const isOn = !off.includes(c.id);
+          return (
+            <label key={c.id} className={`tt-picker-row${isOn ? "" : " is-off"}`}>
+              <input type="checkbox" role="switch" className="tt-switch" aria-checked={isOn} checked={isOn} onChange={(e) => onChange(e.target.checked ? off.filter((x) => x !== c.id) : [...off, c.id])} />
+              <span className="t">{c.title}</span>
+              <span className={`tt-pill ${isOn ? "wait" : ""}`}>{isOn ? "Required" : "Switched off"}</span>
+              {c.code && <span className="code">{c.code}</span>}
+            </label>
           );
         })}
       </div>

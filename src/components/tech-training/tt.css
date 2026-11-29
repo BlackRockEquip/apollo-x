@@ -242,3 +242,10 @@
 .tt-picker-row .code { font-family: ui-monospace, "IBM Plex Mono", Consolas, monospace; font-size: 11px; color: var(--ink-500, #6b7689); white-space: nowrap; }
 .tt-picker-row.locked { cursor: default; }
 .tt-picker-row.locked .t { color: var(--ink-700, #3f4b60); }
+/* On/off switch for a required course (2026-11-29). */
+.tt input[type="checkbox"].tt-switch, .tt-drawer input[type="checkbox"].tt-switch { appearance: none; -webkit-appearance: none; width: 32px; height: 18px; border-radius: 9px; background: var(--ink-300, #c6cdd8); position: relative; cursor: pointer; transition: background .15s; }
+.tt input[type="checkbox"].tt-switch::before, .tt-drawer input[type="checkbox"].tt-switch::before { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(15, 27, 45, .25); transition: transform .15s; }
+.tt input[type="checkbox"].tt-switch:checked, .tt-drawer input[type="checkbox"].tt-switch:checked { background: #1e7b4f; }
+.tt input[type="checkbox"].tt-switch:checked::before, .tt-drawer input[type="checkbox"].tt-switch:checked::before { transform: translateX(14px); }
+.tt input[type="checkbox"].tt-switch:focus-visible, .tt-drawer input[type="checkbox"].tt-switch:focus-visible { outline: 2px solid var(--gold-500, #c9a227); outline-offset: 2px; }
+.tt-picker-row.is-off .t { color: var(--ink-500, #6b7689); text-decoration: line-through; text-decoration-color: var(--ink-300, #c6cdd8); }

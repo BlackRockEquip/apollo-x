@@ -7,7 +7,7 @@ import { canManageCompanyUsers } from "@/lib/users/access";
 import { createTenantUser } from "@/lib/users/service";
 import { notifyUser } from "@/lib/notifications/service";
 import { audit, can, canWrite, checkId, iso, notFound, requireTraining, userNames } from "@/lib/training/access";
-import { addDays, checkSaIdNumber, fullName, maskIdNumber, openCourseIds } from "@/lib/training/model";
+import { addDays, checkSaIdNumber, fullName, maskIdNumber, openCourseIds, requiredFor } from "@/lib/training/model";
 
 // ---------------------------------------------------------------------------
 // Employee register and positions (2026-11-28). Flo X has no HR module, so this register is the source of truth for training.
@@ -32,6 +32,7 @@ const employeeInput = z.object({
   dueDays: z.number().int().min(1).max(365).optional().default(30),
   courseAccess: z.enum(["ALL", "SELECTED"]).optional().default("ALL"),
   allowedCourseIds: z.array(z.string().trim().min(1).max(40)).max(500).optional().default([]),
+  excludedCourseIds: z.array(z.string().trim().min(1).max(40)).max(500).optional().default([]),
 });
 
 /** Keep only courses of this company (drafts included, so a course can be ticked before it is published). */
@@ -39,6 +40,28 @@ async function cleanAllowed(companyId: string, access: "ALL" | "SELECTED", ids: 
   if (access === "ALL" || !ids.length) return [];
   const found = await prisma.trainingCourse.findMany({ where: { companyId, id: { in: [...new Set(ids)] } }, select: { id: true } });
   return found.map((c) => c.id);
+}
+
+/** Switched-off courses: only real courses of this company. */
+async function cleanExcluded(companyId: string, ids: string[]): Promise<string[]> {
+  if (!ids.length) return [];
+  const found = await prisma.trainingCourse.findMany({ where: { companyId, id: { in: [...new Set(ids)] } }, select: { id: true } });
+  return found.map((c) => c.id);
+}
+
+/**
+ * A course switched off for someone closes it, so an unfinished assignment of it is withdrawn (progress is kept:
+ * assigning the course again picks up where they left off). Finished courses and certificates are not touched.
+ */
+async function withdrawSwitchedOff(ctx: RequestContext, companyId: string, employeeId: string, courseIds: string[]) {
+  if (!courseIds.length) return 0;
+  const open = await prisma.trainingEnrolment.findMany({ where: { companyId, employeeId, courseId: { in: courseIds }, status: { in: ["ASSIGNED", "IN_PROGRESS"] } }, include: { course: { select: { title: true } } } });
+  const reason = "Course switched off for this employee";
+  for (const en of open) {
+    await prisma.trainingEnrolment.update({ where: { id: en.id }, data: { status: "WITHDRAWN", withdrawnAt: new Date(), withdrawnReason: reason } });
+    await audit(ctx, "TrainingEnrolment", en.id, "TRAINING_ENROLMENT_WITHDRAWN", { employeeId, courseId: en.courseId, course: en.course.title }, reason);
+  }
+  return open.length;
 }
 
 const positionInput = z.object({
@@ -85,7 +108,7 @@ export async function listEmployees(ctx: RequestContext, filter: { q?: string; s
   const items = rows.map((e) => {
     const active = e.enrolments.filter((en) => en.status === "IN_PROGRESS" || en.status === "ASSIGNED");
     const waiting = e.enrolments.filter((en) => en.status === "AWAITING_APPROVAL");
-    const required = e.position?.requiredCourseIds ?? [];
+    const required = requiredFor(e.position?.requiredCourseIds, e.excludedCourseIds);
     const requiredDone = required.filter((cid) => e.enrolments.some((en) => en.courseId === cid && (en.status === "CERTIFIED" || en.status === "ACKNOWLEDGED"))).length;
     const overdue = e.enrolments.filter((en) => en.dueDate && en.dueDate < now && !["CERTIFIED", "ACKNOWLEDGED", "WITHDRAWN"].includes(en.status)).length;
     const latest = [...e.enrolments].sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime())[0];
@@ -95,7 +118,8 @@ export async function listEmployees(ctx: RequestContext, filter: { q?: string; s
       managerName: e.managerUserId ? names.get(e.managerUserId) ?? "" : "", status: e.status, hasLogin: !!e.userId,
       busy: active.length, waiting: waiting.length, certificates: e.certificates.length, overdue,
       required: required.length, requiredDone, current: latest ? `${latest.course.title}` : "", currentStatus: latest?.status ?? null,
-      courseAccess: e.courseAccess, allowedCourses: e.courseAccess === "SELECTED" ? openCourseIds(e, required, e.enrolments.filter((en) => en.status !== "WITHDRAWN").map((en) => en.courseId))!.size : null,
+      courseAccess: e.courseAccess, allowedCourses: e.courseAccess === "SELECTED" ? openCourseIds(e, required, e.enrolments.filter((en) => en.status !== "WITHDRAWN").map((en) => en.courseId)).only!.size : null,
+      switchedOff: e.excludedCourseIds.length,
     };
   });
   const all = await prisma.trainingEmployee.groupBy({ by: ["status"], where: { companyId }, _count: true });
@@ -136,7 +160,7 @@ export async function getEmployee(ctx: RequestContext, id: string) {
     idNumber: can(ctx, "TRAINING_EMPLOYEES_MANAGE") ? e.idNumber : maskIdNumber(e.idNumber), birthDate: checkSaIdNumber(e.idNumber).birthDate,
     positionId: e.positionId, position: e.position?.name ?? "", managerUserId: e.managerUserId, managerName: e.managerUserId ? names.get(e.managerUserId) ?? "" : "",
     userId: e.userId, loginName: e.userId ? names.get(e.userId) ?? "" : "", status: e.status, notes: e.notes ?? "", createdAt: iso(e.createdAt),
-    courseAccess: e.courseAccess, allowedCourseIds: e.allowedCourseIds, requiredCourseIds: e.position?.requiredCourseIds ?? [],
+    courseAccess: e.courseAccess, allowedCourseIds: e.allowedCourseIds, excludedCourseIds: e.excludedCourseIds, requiredCourseIds: e.position?.requiredCourseIds ?? [],
   };
 }
 
@@ -198,11 +222,12 @@ export async function createEmployee(ctx: RequestContext, raw: unknown) {
   }
   await assertUnique(companyId, input.idNumber, userId);
   const allowedCourseIds = await cleanAllowed(companyId, input.courseAccess, input.allowedCourseIds);
+  const excludedCourseIds = await cleanExcluded(companyId, input.excludedCourseIds);
   const employee = await prisma.trainingEmployee.create({
-    data: { companyId, firstName: input.firstName, surname: input.surname, idNumber: input.idNumber, email: input.email, positionId: position.id, employeeNo: input.employeeNo || null, managerUserId: input.managerUserId || null, userId, notes: input.notes || null, createdById: ctx.userId, courseAccess: input.courseAccess, allowedCourseIds },
+    data: { companyId, firstName: input.firstName, surname: input.surname, idNumber: input.idNumber, email: input.email, positionId: position.id, employeeNo: input.employeeNo || null, managerUserId: input.managerUserId || null, userId, notes: input.notes || null, createdById: ctx.userId, courseAccess: input.courseAccess, allowedCourseIds, excludedCourseIds },
   });
-  await audit(ctx, "TrainingEmployee", employee.id, "TRAINING_EMPLOYEE_CREATED", { employeeId: employee.id, name: fullName(employee), position: position.name, email: employee.email, linkedLogin: !!userId, courseAccess: input.courseAccess, allowedCourses: allowedCourseIds.length });
-  const enrolled = input.enrolRequired ? await enrolIn(ctx, companyId, employee.id, position.requiredCourseIds, addDays(new Date(), input.dueDays)) : 0;
+  await audit(ctx, "TrainingEmployee", employee.id, "TRAINING_EMPLOYEE_CREATED", { employeeId: employee.id, name: fullName(employee), position: position.name, email: employee.email, linkedLogin: !!userId, courseAccess: input.courseAccess, allowedCourses: allowedCourseIds.length, coursesSwitchedOff: excludedCourseIds });
+  const enrolled = input.enrolRequired ? await enrolIn(ctx, companyId, employee.id, requiredFor(position.requiredCourseIds, excludedCourseIds), addDays(new Date(), input.dueDays)) : 0;
   return { id: employee.id, enrolled };
 }
 
@@ -218,17 +243,26 @@ export async function updateEmployee(ctx: RequestContext, id: string, raw: unkno
   const userId = input.userId || null;
   await assertUnique(companyId, input.idNumber, userId, id);
   const allowedCourseIds = await cleanAllowed(companyId, input.courseAccess, input.allowedCourseIds);
+  const excludedCourseIds = await cleanExcluded(companyId, input.excludedCourseIds);
   const after = await prisma.trainingEmployee.update({
     where: { id },
-    data: { firstName: input.firstName, surname: input.surname, idNumber: input.idNumber, email: input.email, positionId: position.id, employeeNo: input.employeeNo || null, managerUserId: input.managerUserId || null, userId, notes: input.notes || null, courseAccess: input.courseAccess, allowedCourseIds },
+    data: { firstName: input.firstName, surname: input.surname, idNumber: input.idNumber, email: input.email, positionId: position.id, employeeNo: input.employeeNo || null, managerUserId: input.managerUserId || null, userId, notes: input.notes || null, courseAccess: input.courseAccess, allowedCourseIds, excludedCourseIds },
   });
   const changed: string[] = (["firstName", "surname", "idNumber", "email", "positionId", "employeeNo", "managerUserId", "userId", "notes", "courseAccess"] as const).filter((k) => (before[k] ?? "") !== (after[k] ?? ""));
   const added = allowedCourseIds.filter((c) => !before.allowedCourseIds.includes(c));
   const removed = before.allowedCourseIds.filter((c) => !allowedCourseIds.includes(c));
   if (added.length || removed.length) changed.push("allowedCourseIds");
-  await audit(ctx, "TrainingEmployee", id, "TRAINING_EMPLOYEE_UPDATED", { employeeId: id, changed, position: position.name, ...(changed.includes("courseAccess") || added.length || removed.length ? { courseAccess: after.courseAccess, coursesAdded: added, coursesRemoved: removed } : {}) });
-  const enrolled = input.enrolRequired ? await enrolIn(ctx, companyId, id, position.requiredCourseIds, addDays(new Date(), input.dueDays)) : 0;
-  return { id, enrolled };
+  const switchedOff = excludedCourseIds.filter((c) => !before.excludedCourseIds.includes(c));
+  const switchedOn = before.excludedCourseIds.filter((c) => !excludedCourseIds.includes(c));
+  if (switchedOff.length || switchedOn.length) changed.push("excludedCourseIds");
+  await audit(ctx, "TrainingEmployee", id, "TRAINING_EMPLOYEE_UPDATED", {
+    employeeId: id, changed, position: position.name,
+    ...(changed.includes("courseAccess") || added.length || removed.length ? { courseAccess: after.courseAccess, coursesAdded: added, coursesRemoved: removed } : {}),
+    ...(switchedOff.length || switchedOn.length ? { coursesSwitchedOff: switchedOff, coursesSwitchedOn: switchedOn } : {}),
+  });
+  const withdrawn = await withdrawSwitchedOff(ctx, companyId, id, switchedOff);
+  const enrolled = input.enrolRequired ? await enrolIn(ctx, companyId, id, requiredFor(position.requiredCourseIds, excludedCourseIds), addDays(new Date(), input.dueDays)) : 0;
+  return { id, enrolled, withdrawn };
 }
 
 export async function setEmployeeStatus(ctx: RequestContext, id: string, raw: unknown) {
@@ -248,9 +282,17 @@ export async function assignCourses(ctx: RequestContext, raw: unknown) {
   const input = z.object({ employeeIds: z.array(z.string()).min(1).max(500), courseIds: z.array(z.string()).min(1).max(100), dueDate: z.string().optional().nullable() }).parse(raw);
   const due = input.dueDate ? new Date(input.dueDate) : null;
   if (due && Number.isNaN(due.getTime())) throw new TrainingError("DATE_INVALID", "The due date is not a valid date.");
-  const employees = await prisma.trainingEmployee.findMany({ where: { companyId, id: { in: input.employeeIds }, status: "ACTIVE" }, select: { id: true } });
+  const employees = await prisma.trainingEmployee.findMany({ where: { companyId, id: { in: input.employeeIds }, status: "ACTIVE" }, select: { id: true, excludedCourseIds: true } });
   let added = 0;
-  for (const e of employees) added += await enrolIn(ctx, companyId, e.id, input.courseIds, due);
+  for (const e of employees) {
+    // Assigning a course is a clear decision: a course that was switched off for this person is switched back on.
+    const back = e.excludedCourseIds.filter((c) => input.courseIds.includes(c));
+    if (back.length) {
+      await prisma.trainingEmployee.update({ where: { id: e.id }, data: { excludedCourseIds: e.excludedCourseIds.filter((c) => !back.includes(c)) } });
+      await audit(ctx, "TrainingEmployee", e.id, "TRAINING_EMPLOYEE_UPDATED", { employeeId: e.id, changed: ["excludedCourseIds"], coursesSwitchedOn: back });
+    }
+    added += await enrolIn(ctx, companyId, e.id, input.courseIds, due);
+  }
   return { added };
 }
 

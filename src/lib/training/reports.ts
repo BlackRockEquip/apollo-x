@@ -3,7 +3,7 @@ import type { RequestContext } from "@/lib/auth/context-types";
 import { TrainingError } from "@/lib/http/errors";
 import { prisma } from "@/lib/prisma";
 import { audit, can, checkId, iso, notFound, requireTraining, settingsFor, userNames } from "@/lib/training/access";
-import { addMonths, formatElapsed, formatSeconds, fullName, maskIdNumber, matrixCell, revisionLabel, toCsv, troubleQuestions } from "@/lib/training/model";
+import { requiredFor, addMonths, formatElapsed, formatSeconds, fullName, maskIdNumber, matrixCell, revisionLabel, toCsv, troubleQuestions } from "@/lib/training/model";
 
 // ---------------------------------------------------------------------------
 // Training records and ISO reporting (2026-11-28). ISO 9001:2015 clause 7.2 asks for documented evidence of competence; 7.5 for
@@ -27,7 +27,7 @@ export async function employeeRecord(ctx: RequestContext, employeeId: string) {
   ]);
   const revisions = await prisma.trainingRevision.findMany({ where: { id: { in: [...enrolments.map((en) => en.revisionId), ...certs.map((c) => c.revisionId)].filter((v): v is string => !!v) } }, select: { id: true, major: true, minor: true } });
   const names = await userNames([...certs.flatMap((c) => [c.decidedById, c.reviewedById, c.revokedById]), ...events.map((ev) => ev.actorId), e.managerUserId]);
-  const required = e.position?.requiredCourseIds ?? [];
+  const required = requiredFor(e.position?.requiredCourseIds, e.excludedCourseIds);
   const now = new Date();
   const courses = enrolments.map((en) => {
     const cert = certs.find((c) => c.enrolmentId === en.id && c.status === "VALID") ?? certs.find((c) => c.enrolmentId === en.id);
@@ -73,7 +73,7 @@ export async function recordsList(ctx: RequestContext, q?: string) {
   const now = new Date();
   return {
     items: rows.map((e) => {
-      const req = e.position?.requiredCourseIds ?? [];
+      const req = requiredFor(e.position?.requiredCourseIds, e.excludedCourseIds);
       const done = req.filter((id) => e.enrolments.some((en) => en.courseId === id && (en.status === "CERTIFIED" || en.status === "ACKNOWLEDGED"))).length;
       return {
         id: e.id, name: fullName(e), position: e.position?.name ?? "", status: e.status, required: req.length, requiredDone: done,
@@ -102,17 +102,17 @@ export async function compliance(ctx: RequestContext) {
   const lessonCounts = await prisma.trainingLesson.groupBy({ by: ["revisionId"], where: { revisionId: { in: revisions.map((r) => r.id) } }, _count: true });
   const names = await userNames([...revisions.map((r) => r.publishedById), ...courses.map((c) => c.ownerUserId), ...actions.map((a) => a.raisedById)]);
   const published = courses.filter((c) => c.status === "PUBLISHED");
-  const matrixCourses = published.filter((c) => employees.some((e) => e.position?.requiredCourseIds.includes(c.id)) || enrolments.some((en) => en.courseId === c.id));
+  const matrixCourses = published.filter((c) => employees.some((e) => requiredFor(e.position?.requiredCourseIds, e.excludedCourseIds).includes(c.id)) || enrolments.some((en) => en.courseId === c.id));
   const matrix = employees.map((e) => ({
     employeeId: e.id, name: fullName(e), position: e.position?.name ?? "",
     cells: matrixCourses.map((c) => {
       const en = enrolments.find((x) => x.employeeId === e.id && x.courseId === c.id && x.status !== "WITHDRAWN");
       const total = lessonCounts.find((l) => l.revisionId === c.liveRevisionId)?._count ?? 0;
       const progressPct = en && total ? Math.round((100 * en.progress.length) / total) : 0;
-      return { courseId: c.id, cell: matrixCell({ required: !!e.position?.requiredCourseIds.includes(c.id), status: en?.status ?? null, dueDate: en?.dueDate ?? null, progressPct, now }), pct: progressPct };
+      return { courseId: c.id, cell: matrixCell({ required: requiredFor(e.position?.requiredCourseIds, e.excludedCourseIds).includes(c.id), status: en?.status ?? null, dueDate: en?.dueDate ?? null, progressPct, now }), pct: progressPct };
     }),
   }));
-  const requiredPairs = employees.flatMap((e) => (e.position?.requiredCourseIds ?? []).filter((id) => published.some((c) => c.id === id)).map((id) => ({ e: e.id, c: id })));
+  const requiredPairs = employees.flatMap((e) => requiredFor(e.position?.requiredCourseIds, e.excludedCourseIds).filter((id) => published.some((c) => c.id === id)).map((id) => ({ e: e.id, c: id })));
   const requiredDone = requiredPairs.filter((p) => enrolments.some((en) => en.employeeId === p.e && en.courseId === p.c && (en.status === "CERTIFIED" || en.status === "ACKNOWLEDGED"))).length;
   const overdue = enrolments.filter((en) => en.dueDate && en.dueDate < now && ["ASSIGNED", "IN_PROGRESS"].includes(en.status)).length;
   const certified = enrolments.filter((en) => en.status === "CERTIFIED");
