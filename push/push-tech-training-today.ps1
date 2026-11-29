@@ -6,7 +6,7 @@ npx prisma generate
 npx vitest run tests/unit/tech-training-model.test.ts tests/unit/tech-training-markdown.test.ts
 git add -A
 @'
-Tech Training: per-employee course access, switch off required courses, Electrical A-D with diagrams
+Tech Training: per-employee course access, switch off required courses, Electrical A-D with diagrams, certificate polish
 
 - Course access per employee: all published courses (default) or selected courses only; bulk "Course access".
 - Switch off a required course for one employee: the position's required courses each get an on/off switch in the
@@ -18,6 +18,9 @@ Tech Training: per-employee course access, switch off required courses, Electric
 - Seed: Fundamentals of Electrical Systems Parts A-D (elec-a..d) from the Cat CD-ROMs with final quizzes and the CD
   diagrams placed on 578 pages (matched by narration length, checked visually); dropped teaching screens restored and
   leaked guided-practice answer options removed.
+- Certificate: company logo trimmed of white margins and blended into the paper (no white box), more room for the
+  logo, company name not printed twice when there is no logo, CERTIFIED kept inside the seal, signature block lifted
+  clear of the footer.
 - PDF import retries once if pdf.js fails to start.
 - Migrations 20261129090000_training_course_access, 20261129100000_training_course_exclusions.
   Tests: tech-training-model (access and switch-off rules, seed and image-pack checks).

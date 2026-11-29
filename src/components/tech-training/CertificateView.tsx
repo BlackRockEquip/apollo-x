@@ -18,6 +18,27 @@ function loadImage(src: string): Promise<HTMLImageElement | null> {
   return new Promise((resolve) => { const img = new Image(); img.onload = () => resolve(img); img.onerror = () => resolve(null); img.src = src; });
 }
 
+/** The part of an image that is not near-white, so logo margins do not shrink the logo. Whole image if it cannot be read. */
+function trimBox(img: HTMLImageElement): { x: number; y: number; w: number; h: number } {
+  const all = { x: 0, y: 0, w: img.naturalWidth, h: img.naturalHeight };
+  try {
+    const k = Math.max(1, Math.round(Math.max(img.naturalWidth, img.naturalHeight) / 600));
+    const cw = Math.ceil(img.naturalWidth / k), ch = Math.ceil(img.naturalHeight / k);
+    const cv = document.createElement("canvas"); cv.width = cw; cv.height = ch;
+    const g = cv.getContext("2d")!; g.drawImage(img, 0, 0, cw, ch);
+    const d = g.getImageData(0, 0, cw, ch).data;
+    let x0 = cw, y0 = ch, x1 = -1, y1 = -1;
+    for (let y = 0; y < ch; y++) for (let xx = 0; xx < cw; xx++) {
+      const i = (y * cw + xx) * 4;
+      if (d[i + 3] > 16 && (d[i] < 235 || d[i + 1] < 235 || d[i + 2] < 235)) { if (xx < x0) x0 = xx; if (xx > x1) x1 = xx; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    }
+    if (x1 < 0) return all;
+    const pad = 2;
+    const bx = Math.max(0, (x0 - pad) * k), by = Math.max(0, (y0 - pad) * k);
+    return { x: bx, y: by, w: Math.min(img.naturalWidth, (x1 + 1 + pad) * k) - bx, h: Math.min(img.naturalHeight, (y1 + 1 + pad) * k) - by };
+  } catch { return all; } // a logo from another site without CORS cannot be read: use it as it is
+}
+
 function fit(ctx: CanvasRenderingContext2D, text: string, font: (size: number) => string, size: number, max: number): number {
   let s = size;
   do { ctx.font = font(s); if (ctx.measureText(text).width <= max) break; s -= 4; } while (s > 24);
@@ -41,13 +62,20 @@ async function draw(canvas: HTMLCanvasElement, c: Cert) {
   x.textAlign = "center"; x.textBaseline = "middle";
   const logo = c.logo ? await loadImage(c.logo) : null;
   if (logo) {
-    const maxW = 420, maxH = 150;
-    const r = Math.min(maxW / logo.width, maxH / logo.height);
-    x.drawImage(logo, W / 2 - (logo.width * r) / 2, 205 - (logo.height * r) / 2, logo.width * r, logo.height * r);
+    // Most company logos are JPGs with a white background and wide margins: trim the margins and multiply-blend
+    // so the white takes on the paper colour instead of showing as a white box.
+    const box = trimBox(logo);
+    const maxW = 520, maxH = 185;
+    const r = Math.min(maxW / box.w, maxH / box.h);
+    const dw = box.w * r, dh = box.h * r;
+    x.save(); x.globalCompositeOperation = "multiply";
+    x.drawImage(logo, box.x, box.y, box.w, box.h, W / 2 - dw / 2, 200 - dh / 2, dw, dh);
+    x.restore();
   } else {
     x.fillStyle = NAVY; x.font = cond(54); x.fillText(c.companyName.toUpperCase(), W / 2, 205);
   }
-  x.fillStyle = MUT; x.font = `500 26px ui-monospace, "IBM Plex Mono", Consolas, monospace`; x.fillText(`${c.companyName.toUpperCase()} · TECH TRAINING`, W / 2, 315);
+  // With a logo, name the company in words too; without one the name is already printed above.
+  x.fillStyle = MUT; x.font = `500 26px ui-monospace, "IBM Plex Mono", Consolas, monospace`; x.fillText(logo ? `${c.companyName.toUpperCase()} · TECH TRAINING` : "TECH TRAINING", W / 2, 322);
   x.fillStyle = NAVY; x.font = cond(112); x.fillText("CERTIFICATE OF COMPLETION", W / 2, 415);
   x.fillStyle = GOLD; x.fillRect(W / 2 - 120, 480, 240, 6);
   x.fillStyle = MUT; x.font = sans(34); x.fillText("This certifies that", W / 2, 550);
@@ -60,7 +88,7 @@ async function draw(canvas: HTMLCanvasElement, c: Cert) {
   x.fillStyle = NAVY; x.font = cond(cs); x.fillText(title, W / 2, 858);
   x.fillStyle = MUT; x.font = `500 26px ui-monospace, "IBM Plex Mono", Consolas, monospace`; x.fillText(`${c.courseCode} · ${c.revision} · ${c.docNumber}`, W / 2, 930);
   // Bottom: completed date (left), signature (right), seal (middle)
-  const baseY = 1150;
+  const baseY = 1112;
   x.textAlign = "left";
   x.fillStyle = INK; x.font = sans(36, 600); x.fillText(c.completedAt ? new Date(c.completedAt).toLocaleDateString("en-ZA", { day: "numeric", month: "long", year: "numeric" }) : "", 260, baseY);
   x.strokeStyle = NAVY; x.lineWidth = 2; x.beginPath(); x.moveTo(260, baseY + 34); x.lineTo(720, baseY + 34); x.stroke();
@@ -73,7 +101,7 @@ async function draw(canvas: HTMLCanvasElement, c: Cert) {
   x.textAlign = "center";
   x.fillStyle = GOLD; x.beginPath(); x.arc(W / 2, baseY + 20, 92, 0, Math.PI * 2); x.fill();
   x.strokeStyle = NAVY; x.lineWidth = 4; x.beginPath(); x.arc(W / 2, baseY + 20, 76, 0, Math.PI * 2); x.stroke();
-  x.fillStyle = NAVY; x.font = cond(40); x.fillText("CERTIFIED", W / 2, baseY + 8); x.font = cond(26, 600); x.fillText("COMPETENT", W / 2, baseY + 44);
+  x.fillStyle = NAVY; x.font = cond(fit(x, "CERTIFIED", (s) => cond(s), 40, 118)); x.fillText("CERTIFIED", W / 2, baseY + 8); x.font = cond(26, 600); x.fillText("COMPETENT", W / 2, baseY + 44);
   x.fillStyle = MUT; x.font = `500 24px ui-monospace, "IBM Plex Mono", Consolas, monospace`;
   x.fillText(`Certificate ${c.certNo} · verify in Flo X: Tech Training > Verify certificate · non-credit-bearing training`, W / 2, H - 120);
   if (c.status === "REVOKED") {
