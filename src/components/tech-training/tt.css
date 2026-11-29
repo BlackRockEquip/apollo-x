@@ -34,9 +34,9 @@
 .tt-split.three { grid-template-columns: 260px minmax(0, 1fr) 300px; }
 @media (max-width: 1100px) { .tt-split, .tt-split.wide-right, .tt-split.three { grid-template-columns: 1fr; } }
 .tt-field { display: grid; gap: 5px; color: var(--ink-700, #3f4b60); font-size: 11.5px; font-weight: 700; align-content: start; }
-.tt-field input, .tt-field select, .tt-field textarea { width: 100%; min-height: 38px; border: 1px solid var(--ink-300, #c6cdd8); border-radius: 7px; background: #fff; padding: 7px 10px; color: var(--ink-900, #172033); font: inherit; font-size: 13.5px; font-weight: 400; }
+.tt-field input:not([type="checkbox"]):not([type="radio"]), .tt-field select, .tt-field textarea { width: 100%; min-height: 38px; border: 1px solid var(--ink-300, #c6cdd8); border-radius: 7px; background: #fff; padding: 7px 10px; color: var(--ink-900, #172033); font: inherit; font-size: 13.5px; font-weight: 400; }
 .tt-field textarea { min-height: 80px; resize: vertical; line-height: 1.5; }
-.tt-field input:focus, .tt-field select:focus, .tt-field textarea:focus { outline: none; border-color: var(--gold-500, #c9a227); box-shadow: 0 0 0 3px #fbf2d7; }
+.tt-field input:not([type="checkbox"]):not([type="radio"]):focus, .tt-field select:focus, .tt-field textarea:focus { outline: none; border-color: var(--gold-500, #c9a227); box-shadow: 0 0 0 3px #fbf2d7; }
 .tt-field .hint { font-weight: 400; color: var(--ink-500, #6b7689); }
 .tt-field .ok { font-weight: 500; color: #1e7b4f; }
 .tt-field .bad { font-weight: 500; color: #b42318; }
@@ -215,3 +215,30 @@
 .tt-steps span { padding: 5px 12px; border-radius: 16px; border: 1px solid var(--ink-300, #c6cdd8); font-size: 12px; font-weight: 700; background: #fff; }
 .tt-steps span.on { background: #0f1b2d; color: #fff; border-color: #0f1b2d; }
 .tt-steps span.done { background: #e3f3ea; color: #1e7b4f; border-color: #bfe3cd; }
+
+/* Course access (2026-11-29): tick boxes and radios keep their own size wherever they sit. */
+.tt input[type="checkbox"], .tt input[type="radio"], .tt-drawer input[type="checkbox"], .tt-drawer input[type="radio"], .tt-dialog input[type="checkbox"], .tt-dialog input[type="radio"] { width: 16px; height: 16px; min-height: 0; margin: 0; padding: 0; flex: none; accent-color: #0f1b2d; box-shadow: none; }
+.tt-section { display: grid; gap: 8px; border: 0; padding: 0; margin: 0; min-width: 0; }
+.tt-section > legend { padding: 0; margin-bottom: 6px; color: var(--ink-700, #3f4b60); font-size: 11.5px; font-weight: 700; }
+.tt-section > .hint { font-size: 11.5px; color: var(--ink-500, #6b7689); }
+.tt-choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 8px; }
+.tt-choice { display: flex; gap: 10px; align-items: flex-start; border: 1px solid var(--ink-300, #c6cdd8); border-radius: 8px; background: #fff; padding: 10px 12px; cursor: pointer; font-size: 13px; color: var(--ink-900, #172033); transition: border-color .12s, background .12s; }
+.tt-choice:hover { border-color: var(--ink-500, #6b7689); }
+.tt-choice input { margin-top: 2px !important; }
+.tt-choice strong { display: block; font-size: 13px; font-weight: 700; }
+.tt-choice small { display: block; margin-top: 2px; color: var(--ink-500, #6b7689); font-size: 11.5px; line-height: 1.35; }
+.tt-choice.on { border-color: var(--gold-500, #c9a227); background: #fffbef; box-shadow: 0 0 0 1px var(--gold-500, #c9a227) inset; }
+.tt-picker { border: 1px solid var(--ink-150, #e2e6ec); border-radius: 8px; background: #fff; overflow: hidden; }
+.tt-picker-head { display: flex; align-items: center; gap: 12px; padding: 8px 12px; background: #f6f7f9; border-bottom: 1px solid var(--ink-150, #e2e6ec); font-size: 12px; color: var(--ink-700, #3f4b60); }
+.tt-picker-head b { color: var(--ink-900, #172033); }
+.tt-picker-list { max-height: 300px; overflow: auto; }
+.tt-picker-group + .tt-picker-group { border-top: 1px solid var(--ink-150, #e2e6ec); }
+.tt-picker-row { display: flex; align-items: center; gap: 10px; padding: 7px 12px; font-size: 13px; color: var(--ink-900, #172033); cursor: pointer; }
+.tt-picker-row:hover { background: #fafbfc; }
+.tt-picker-row.group { padding-top: 9px; padding-bottom: 9px; font-weight: 700; }
+.tt-picker-row.group .n { margin-left: auto; font-weight: 600; font-size: 11.5px; color: var(--ink-500, #6b7689); }
+.tt-picker-row.course { padding-left: 38px; }
+.tt-picker-row .t { flex: 1 1 auto; min-width: 0; }
+.tt-picker-row .code { font-family: ui-monospace, "IBM Plex Mono", Consolas, monospace; font-size: 11px; color: var(--ink-500, #6b7689); white-space: nowrap; }
+.tt-picker-row.locked { cursor: default; }
+.tt-picker-row.locked .t { color: var(--ink-700, #3f4b60); }

@@ -165,16 +165,16 @@ export function EmployeesWorkspace({ canEdit, canAssign }: { canEdit: boolean; c
               <label className="tt-field full">Flo X login<select value={form.userId} onChange={(e) => set({ userId: e.target.value, createLogin: false })}><option value="">Not linked</option>{editor?.users.filter((u) => !u.linkedEmployeeId || u.linkedEmployeeId === form.id).map((u) => <option key={u.userId} value={u.userId}>{u.name} · {u.email}</option>)}</select><span className="hint">Link the person&apos;s Flo X login so they can take courses.</span></label>
               {!form.userId && !form.id && editor?.canCreateLogin && <label className="tt-check full"><input type="checkbox" checked={form.createLogin} onChange={(e) => set({ createLogin: e.target.checked })} /><span><strong>Create a Flo X login (training only)</strong><small>A User login with only Tech Training switched on. They set a password with Forgot password on the sign-in page.</small></span></label>}
               <label className="tt-check full"><input type="checkbox" checked={form.enrolRequired} onChange={(e) => set({ enrolRequired: e.target.checked })} /><span><strong>Enrol in the required training for this position</strong><small>Due <input type="number" min={1} max={365} value={form.dueDays} onChange={(e) => set({ dueDays: Number(e.target.value) || 30 })} style={{ width: 60 }} aria-label="Days until due" /> days from today. Courses already assigned are left as they are.</small></span></label>
-              <fieldset className="tt-field full" style={{ border: 0, padding: 0, margin: 0 }}>
-                <legend style={{ padding: 0, marginBottom: 6 }}>Course access</legend>
-                <div className="tt-bar" style={{ gap: 16 }}>
-                  <label className="tt-bar" style={{ gap: 6 }}><input type="radio" name="courseAccess" checked={form.courseAccess === "ALL"} onChange={() => set({ courseAccess: "ALL" })} /> All published courses</label>
-                  <label className="tt-bar" style={{ gap: 6 }}><input type="radio" name="courseAccess" checked={form.courseAccess === "SELECTED"} onChange={() => set({ courseAccess: "SELECTED" })} /> Only the courses ticked below</label>
+              <fieldset className="tt-section full">
+                <legend>Course access</legend>
+                <div className="tt-choices" role="radiogroup" aria-label="Course access">
+                  <label className={`tt-choice${form.courseAccess === "ALL" ? " on" : ""}`}><input type="radio" name="courseAccess" checked={form.courseAccess === "ALL"} onChange={() => set({ courseAccess: "ALL" })} /><span><strong>All published courses</strong><small>Includes new courses as they are published.</small></span></label>
+                  <label className={`tt-choice${form.courseAccess === "SELECTED" ? " on" : ""}`}><input type="radio" name="courseAccess" checked={form.courseAccess === "SELECTED"} onChange={() => set({ courseAccess: "SELECTED" })} /><span><strong>Selected courses only</strong><small>Tick the courses this person may open.</small></span></label>
                 </div>
                 {form.courseAccess === "SELECTED" && editor && (
                   <CoursePicker courses={editor.courses} value={form.allowedCourseIds} locked={position?.requiredCourseIds ?? []} onChange={(ids) => set({ allowedCourseIds: ids })} />
                 )}
-                <span className="hint">{form.courseAccess === "ALL" ? "They see every published course, including new ones as they are published." : "They only see the ticked courses. Courses their position requires and courses assigned to them are always open."}</span>
+                {form.courseAccess === "SELECTED" && <span className="hint">Courses their position requires and courses assigned to them always stay open.</span>}
               </fieldset>
               <label className="tt-field full">Notes<textarea value={form.notes} onChange={(e) => set({ notes: e.target.value })} rows={2} /></label>
               {formError && <div className="inline-error full">{formError}</div>}
@@ -189,9 +189,9 @@ export function EmployeesWorkspace({ canEdit, canAssign }: { canEdit: boolean; c
           <div className="tt-dialog" role="dialog" aria-modal="true" aria-label="Course access">
             <header><h2>Course access for {access.ids.length} employee{access.ids.length === 1 ? "" : "s"}</h2><button type="button" className="tt-x" aria-label="Close" onClick={() => setAccess(null)}>×</button></header>
             <div className="tt-body">
-              <div style={{ display: "grid", gap: 6 }}>
+              <div className="tt-choices">
                 {([["ONLY", "Only these courses", "Replaces what they can open now."], ["ADD", "Also open these courses", "Adds to what each person already has."], ["REMOVE", "Close these courses", "Takes them off; required and assigned courses stay open."], ["ALL", "All published courses", "Back to the default."]] as const).map(([mode, label, hint]) => (
-                  <label key={mode} className="tt-check"><input type="radio" name="bulkAccess" checked={access.mode === mode} onChange={() => setAccess({ ...access, mode })} /><span><strong>{label}</strong><small>{hint}</small></span></label>
+                  <label key={mode} className={`tt-choice${access.mode === mode ? " on" : ""}`}><input type="radio" name="bulkAccess" checked={access.mode === mode} onChange={() => setAccess({ ...access, mode })} /><span><strong>{label}</strong><small>{hint}</small></span></label>
                 ))}
               </div>
               {access.mode !== "ALL" && <CoursePicker courses={editor.courses} value={access.courseIds} locked={[]} onChange={(ids) => setAccess({ ...access, courseIds: ids })} />}
@@ -228,29 +228,39 @@ export function EmployeesWorkspace({ canEdit, canAssign }: { canEdit: boolean; c
 function CoursePicker({ courses, value, locked, onChange }: { courses: Editor["courses"]; value: string[]; locked: string[]; onChange: (ids: string[]) => void }) {
   const groups = [...new Set(courses.map((c) => c.group || "Other"))];
   const ticked = (id: string) => locked.includes(id) || value.includes(id);
-  if (!courses.length) return <p className="tt-sub" style={{ margin: "6px 0" }}>No published courses yet.</p>;
+  if (!courses.length) return <p className="tt-sub" style={{ margin: 0 }}>No published courses yet.</p>;
   return (
-    <div style={{ display: "grid", gap: 10, maxHeight: 280, overflow: "auto", border: "1px solid var(--line, #d9dde3)", borderRadius: 6, padding: 10, margin: "8px 0" }}>
-      <div className="tt-bar" style={{ gap: 8 }}>
-        <span className="tt-sub tt-grow">{courses.filter((c) => ticked(c.id)).length} of {courses.length} open</span>
-        <button type="button" className="quiet-button" onClick={() => onChange(courses.map((c) => c.id))}>Tick all</button>
-        <button type="button" className="quiet-button" onClick={() => onChange([])}>Clear</button>
+    <div className="tt-picker">
+      <div className="tt-picker-head">
+        <span className="tt-grow"><b>{courses.filter((c) => ticked(c.id)).length}</b> of {courses.length} courses open</span>
+        <button type="button" className="tt-link" onClick={() => onChange(courses.map((c) => c.id))}>Tick all</button>
+        <button type="button" className="tt-link" onClick={() => onChange([])}>Clear</button>
       </div>
-      {groups.map((g) => {
-        const inGroup = courses.filter((c) => (c.group || "Other") === g);
-        const all = inGroup.every((c) => ticked(c.id));
-        return (
-          <div key={g} style={{ display: "grid", gap: 4 }}>
-            <label className="tt-check"><input type="checkbox" checked={all} onChange={(e) => onChange(e.target.checked ? [...new Set([...value, ...inGroup.map((c) => c.id)])] : value.filter((id) => !inGroup.some((c) => c.id === id)))} /><span><strong>{g}</strong></span></label>
-            {inGroup.map((c) => (
-              <label key={c.id} className="tt-check" style={{ marginLeft: 22 }}>
-                <input type="checkbox" checked={ticked(c.id)} disabled={locked.includes(c.id)} onChange={(e) => onChange(e.target.checked ? [...value, c.id] : value.filter((x) => x !== c.id))} />
-                <span>{c.title} <small>{c.code}{locked.includes(c.id) ? " · required for the position" : ""}</small></span>
+      <div className="tt-picker-list">
+        {groups.map((g) => {
+          const inGroup = courses.filter((c) => (c.group || "Other") === g);
+          const on = inGroup.filter((c) => ticked(c.id)).length;
+          return (
+            <div key={g} className="tt-picker-group">
+              <label className="tt-picker-row group">
+                <input type="checkbox" checked={on === inGroup.length} ref={(el) => { if (el) el.indeterminate = on > 0 && on < inGroup.length; }} onChange={(e) => onChange(e.target.checked ? [...new Set([...value, ...inGroup.map((c) => c.id)])] : value.filter((id) => !inGroup.some((c) => c.id === id)))} />
+                <span>{g}</span><span className="n">{on} of {inGroup.length}</span>
               </label>
-            ))}
-          </div>
-        );
-      })}
+              {inGroup.map((c) => {
+                const isLocked = locked.includes(c.id);
+                return (
+                  <label key={c.id} className={`tt-picker-row course${isLocked ? " locked" : ""}`} title={isLocked ? "Required for the position, always open" : undefined}>
+                    <input type="checkbox" checked={ticked(c.id)} disabled={isLocked} onChange={(e) => onChange(e.target.checked ? [...value, c.id] : value.filter((x) => x !== c.id))} />
+                    <span className="t">{c.title}</span>
+                    {isLocked && <span className="tt-pill wait">Required</span>}
+                    <span className="code">{c.code}</span>
+                  </label>
+                );
+              })}
+            </div>
+          );
+        })}
+      </div>
     </div>
   );
 }
