@@ -4,7 +4,7 @@ import "./failure-reports.css";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { ArrowDown, ArrowLeft, ArrowUp, Copy, Eye, FileDown, Link2, Loader2, PenLine, RefreshCw, Trash2, Unlink } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowUp, Copy, Eye, FileDown, ImageUp, Link2, Loader2, PenLine, RefreshCw, Trash2, Unlink } from "lucide-react";
 import { useConfirmDialog } from "@/components/ConfirmDialog";
 import {
   DESC_HEADING_DEFAULT, FIELD_LABELS, JOB_FIELD_KEYS, photoPlace, reportPageCount, type FieldKey, type PhotoRoleKey, type JobFieldKey, type ListKey, type ReportFields, type WarrantyValue,
@@ -58,6 +58,8 @@ export function FailureReportEditor({ initial, canEdit, canOpenJob }: { initial:
   const fileInput = useRef<HTMLInputElement>(null);
   const slotInput = useRef<HTMLInputElement>(null);
   const slotRole = useRef<"cover" | "intro" | null>(null);
+  const replaceInput = useRef<HTMLInputElement>(null);
+  const replaceTarget = useRef<{ photo: ReportPhoto; label: string } | null>(null);
   const pending = useRef<Patch>({});
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const captionTimers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
@@ -201,6 +203,31 @@ export function FailureReportEditor({ initial, canEdit, canOpenJob }: { initial:
     setPhotoNote(bad.length ? { tone: "err", text: `Added ${list.length - bad.length} photo(s). Could not read: ${bad.join(", ")} (save HEIC photos as JPG first).` } : { tone: "ok", text: `Added ${list.length} photo(s).` });
   }
 
+  function pickReplacement(photo: ReportPhoto, label: string) {
+    if (readOnly) return;
+    replaceTarget.current = { photo, label };
+    replaceInput.current?.click();
+  }
+
+  /** Swaps the image of a photo for a new file, keeping its place and its description. The old marks are cleared (they were drawn on the old photo). */
+  async function replaceImage(file: File) {
+    const target = replaceTarget.current; replaceTarget.current = null;
+    if (!target || readOnly) return;
+    if (!(/^image\//.test(file.type) || /\.(jpe?g|png|webp|bmp|gif)$/i.test(file.name))) { setPhotoNote({ tone: "err", text: `${file.name} is not a photo.` }); return; }
+    setPhotoNote(null);
+    setAdding(`Replacing ${target.label}…`);
+    try {
+      const r = await normalisePhoto(await readFile(file));
+      const latest = await frApi<ReportDetail>(`/api/v1/failure-reports/${report.id}/photos/${target.photo.id}`, { method: "PUT", body: { image: { contentBase64: base64Of(r.data), width: r.w, height: r.h }, marks: [] } });
+      // Keep any description still being typed.
+      setPhotos(latest.photos.map((p) => ({ ...p, caption: photos.find((x) => x.id === p.id)?.caption ?? p.caption })));
+      setReport((cur) => ({ ...cur, updatedAt: latest.updatedAt }));
+      setPhotoNote({ tone: "ok", text: `Replaced ${target.label}${target.photo.marks.length ? " - its damage marks were cleared, mark the new photo again if needed" : ""}.` });
+    } catch (e) {
+      setPhotoNote({ tone: "err", text: e instanceof SignedOutError ? e.message : `Could not replace ${target.label}: ${e instanceof Error ? e.message : String(e)} (save HEIC photos as JPG first).` });
+    } finally { setAdding(""); }
+  }
+
   function setCaption(photo: ReportPhoto, caption: string) {
     setPhotos((list) => list.map((p) => (p.id === photo.id ? { ...p, caption } : p)));
     setSave("dirty");
@@ -317,7 +344,7 @@ export function FailureReportEditor({ initial, canEdit, canOpenJob }: { initial:
             </label>
             {canEdit && (
               <div className="fr-bar" style={{ gap: 6 }}>
-                <button type="button" className="quiet-button" onClick={pick} disabled={!!adding}>Replace…</button>
+                <button type="button" className="quiet-button" onClick={() => pickReplacement(p, role === "cover" ? "the cover photo" : "the page 2 photo")} disabled={!!adding}><ImageUp size={13} /> Replace image…</button>
                 <button type="button" className="quiet-button" onClick={() => void setRole(p, "page")}>Move to photo pages</button>
                 <button type="button" className="quiet-button danger" onClick={() => void removePhoto(p, role === "cover" ? "the cover photo" : "the page 2 photo")}><Trash2 size={13} /> Delete</button>
               </div>
@@ -450,6 +477,7 @@ export function FailureReportEditor({ initial, canEdit, canOpenJob }: { initial:
           )}
           <input ref={fileInput} type="file" accept="image/*" multiple hidden onChange={(e) => { if (e.target.files?.length) void addFiles(e.target.files, "page"); e.target.value = ""; }} />
           <input ref={slotInput} type="file" accept="image/*" hidden onChange={(e) => { const role = slotRole.current; if (e.target.files?.length && role) void addFiles(e.target.files, role); e.target.value = ""; }} />
+          <input ref={replaceInput} type="file" accept="image/*" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void replaceImage(f); else replaceTarget.current = null; }} />
           <div className="fr-photos">
             {pagePhotos.map((p, i) => (
               <div key={p.id} style={{ display: "grid", gap: 8 }}>
@@ -474,11 +502,12 @@ export function FailureReportEditor({ initial, canEdit, canOpenJob }: { initial:
                   {canEdit && (
                     <div className="acts">
                       <button type="button" className="fr-icon-btn" aria-label="Move up" title="Move up" disabled={i === 0} onClick={() => void move(i, i - 1)}><ArrowUp size={14} /></button>
-                      <button type="button" className="fr-icon-btn" aria-label="Move down" title="Move down" disabled={i === pagePhotos.length - 1} onClick={() => void move(i, i + 1)}><ArrowDown size={14} /></button>
-                      <button type="button" className="fr-icon-btn" aria-label="Mark damage" title="Mark damage" onClick={() => setEditing(p)}><PenLine size={14} /></button>
                       <button type="button" className="fr-icon-btn" aria-label="Use as cover photo" title="Use as the cover photo (page 1)" onClick={() => void setRole(p, "cover")}>P1</button>
+                      <button type="button" className="fr-icon-btn" aria-label="Move down" title="Move down" disabled={i === pagePhotos.length - 1} onClick={() => void move(i, i + 1)}><ArrowDown size={14} /></button>
                       <button type="button" className="fr-icon-btn" aria-label="Use on page 2" title="Use as the page 2 photo" onClick={() => void setRole(p, "intro")}>P2</button>
+                      <button type="button" className="fr-icon-btn" aria-label="Mark damage" title="Mark damage" onClick={() => setEditing(p)}><PenLine size={14} /></button>
                       <button type="button" className="fr-icon-btn danger" aria-label="Delete photo" title="Delete photo" onClick={() => void removePhoto(p, `photo ${i + 1}`)}><Trash2 size={14} /></button>
+                      <button type="button" className="fr-icon-btn wide" aria-label="Replace image" title="Replace this photo with another one - it keeps its place and description" disabled={!!adding} onClick={() => pickReplacement(p, `photo ${i + 1}`)}><ImageUp size={14} /> Replace</button>
                     </div>
                   )}
                 </div>
