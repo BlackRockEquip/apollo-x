@@ -2,13 +2,13 @@
 
 import "./commissions.css";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { FileDown, Loader2, Pencil, Plus, Trash2, UserPlus, Wallet, X } from "lucide-react";
+import { ExternalLink, FileDown, Loader2, Pencil, Plus, Trash2, UserPlus, Wallet, X } from "lucide-react";
 import { MONTH_STATUS_LABELS, type MonthResult } from "@/lib/commissions/calc";
 import { LineDialog } from "./LineDialog";
 import { printRepStatement } from "./printStatement";
 import {
   commissionsApi, formatDate, formatMoney, formatMoneyShort, initials, monthLabel, parseMoney, repRule, shortMonth, yearMonths,
-  type LineView, type Overview, type RepView,
+  type LineView, type Overview, type RepView, type UncapturedJob,
 } from "./types";
 
 type Tab = "tracker" | "payouts" | "reps";
@@ -26,6 +26,7 @@ export function CommissionsWorkspace() {
   const [year, setYear] = useState(() => new Date().getFullYear());
   const [month, setMonth] = useState("");
   const [editing, setEditing] = useState<LineView | "new" | null>(null);
+  const [capturing, setCapturing] = useState<UncapturedJob | null>(null);
   const [paying, setPaying] = useState<{ rep: RepView; month: string; owed: number } | null>(null);
   const [exporting, setExporting] = useState<{ repId: string; month: string } | null>(null);
   const [addingRep, setAddingRep] = useState(false);
@@ -86,12 +87,13 @@ export function CommissionsWorkspace() {
             <button type="button" role="tab" aria-selected={tab === "reps"} onClick={() => setTab("reps")}>Rep settings</button>
           </div>
           {data.reps.length === 0 && <div className="cm-banner cm-row" style={{ justifyContent: "space-between" }}><span>No sales representatives yet. Add the first one with their commission rate and monthly target.</span>{data.canEdit && <button type="button" className="gold-button" onClick={() => setAddingRep(true)}><UserPlus size={14} /> Add sales rep</button>}</div>}
-          {tab === "tracker" && rep && <TrackerTab data={data} rep={rep} year={year} month={activeMonth} onRep={(id) => { setRepId(id); setMonth(""); }} onMonth={setMonth} onEdit={(line) => setEditing(line)} onPay={(m, owed) => setPaying({ rep, month: m, owed })} onExport={() => setExporting({ repId: rep.id, month: activeMonth })} onAddRep={() => setAddingRep(true)} onChanged={load} />}
+          {tab === "tracker" && rep && <TrackerTab data={data} rep={rep} year={year} month={activeMonth} onRep={(id) => { setRepId(id); setMonth(""); }} onMonth={setMonth} onEdit={(line) => setEditing(line)} onPay={(m, owed) => setPaying({ rep, month: m, owed })} onExport={() => setExporting({ repId: rep.id, month: activeMonth })} onAddRep={() => setAddingRep(true)} onCapture={(job) => setCapturing(job)} onChanged={load} />}
           {tab === "payouts" && <PayoutsTab data={data} year={year} onPay={(r, m, owed) => setPaying({ rep: r, month: m, owed })} onExport={(id) => setExporting({ repId: id || repId, month: "" })} onChanged={load} />}
           {tab === "reps" && <RepSettingsTab data={data} onAddRep={() => setAddingRep(true)} onChanged={load} />}
         </>
       )}
       {editing && data && <LineDialog reps={data.reps} line={editing === "new" ? null : editing} defaultRepId={repId} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); void load(); }} />}
+      {capturing && data && <LineDialog reps={data.reps} line={null} fromJob={capturing} defaultRepId={repId} onClose={() => setCapturing(null)} onSaved={() => { setCapturing(null); void load(); }} />}
       {addingRep && <AddRepDialog onClose={() => setAddingRep(false)} onSaved={(id) => { setAddingRep(false); setRepId(id); setMonth(""); void load(); }} />}
       {exporting && data && <ExportDialog data={data} year={year} initialRepId={exporting.repId} initialMonth={exporting.month} onClose={() => setExporting(null)} />}
       {paying && <PayoutDialog rep={paying.rep} month={paying.month} owed={paying.owed} today={data?.today ?? ""} onClose={() => setPaying(null)} onSaved={() => { setPaying(null); void load(); }} />}
@@ -106,9 +108,10 @@ function StatusPill({ result }: { result: Pick<MonthResult, "status" | "dueOn" |
   return <span className={`cm-pill cm-pill-${result.status}`}>{text}</span>;
 }
 
-function TrackerTab({ data, rep, year, month, onRep, onMonth, onEdit, onPay, onExport, onAddRep, onChanged }: {
+function TrackerTab({ data, rep, year, month, onRep, onMonth, onEdit, onPay, onExport, onAddRep, onCapture, onChanged }: {
   data: Overview; rep: RepView; year: number; month: string; onRep: (id: string) => void; onMonth: (m: string) => void;
-  onEdit: (line: LineView) => void; onPay: (month: string, owed: number) => void; onExport: () => void; onAddRep: () => void; onChanged: () => Promise<void>;
+  onEdit: (line: LineView) => void; onPay: (month: string, owed: number) => void; onExport: () => void; onAddRep: () => void;
+  onCapture: (job: UncapturedJob) => void; onChanged: () => Promise<void>;
 }) {
   const months = yearMonths(year);
   const inYear = months.map((m) => rep.months[m]).filter((r): r is MonthResult => Boolean(r));
@@ -136,7 +139,7 @@ function TrackerTab({ data, rep, year, month, onRep, onMonth, onEdit, onPay, onE
         <div className="cm-reps" role="group" aria-label="Sales reps" style={{ marginBottom: 0 }}>
           {data.reps.map((r) => (
             <button key={r.id} type="button" className="cm-rep" aria-pressed={r.id === rep.id} onClick={() => onRep(r.id)}>
-              <i>{initials(r.name)}</i><span><b>{r.name}{!r.active && " (inactive)"}</b><small>{repRule(r.setting)}</small></span>
+              <i>{initials(r.name)}</i><span><b>{r.name}{!r.active && " (inactive)"}</b><small>{repRule(r.setting)}</small>{(data.uncaptured ?? []).some((j) => j.salesRepresentativeId === r.id) && <small className="cm-warn" style={{ display: "block" }}>{(data.uncaptured ?? []).filter((j) => j.salesRepresentativeId === r.id).length} jobs not captured</small>}</span>
             </button>
           ))}
           {data.canEdit && <button type="button" className="cm-rep cm-rep-add" onClick={onAddRep}><i><UserPlus size={15} /></i><span><b>Add sales rep</b><small>Name, rate and target</small></span></button>}
@@ -192,8 +195,11 @@ function TrackerTab({ data, rep, year, month, onRep, onMonth, onEdit, onPay, onE
                     <span>target <strong>{formatMoney(target)}</strong></span><span className="op">=</span>
                     <span><strong>{formatMoney(result.aboveTarget)}</strong> above target</span><span className="op">×</span>
                     <span><strong>{Math.round(result.rate * 10000) / 100}%</strong></span><span className="op">=</span>
-                    <span className="total">{formatMoney(result.commission)}</span>
+                    {result.agreedCommission > 0
+                      ? <><span><strong>{formatMoney(result.percentCommission)}</strong></span><span className="op">+</span><span>agreed <strong>{formatMoney(result.agreedCommission)}</strong></span><span className="op">=</span><span className="total">{formatMoney(result.commission)}</span></>
+                      : <span className="total">{formatMoney(result.commission)}</span>}
                   </div>
+                  {result.agreedCommission > 0 && <div className="cm-sub" style={{ marginTop: 6 }}>Jobs on an agreed amount are kept out of the target and the % (their profit {formatMoney(result.agreedProfit)} is not counted) and pay their agreed amount on top.</div>}
                 </>
               )}
               {result && target <= 0 && <div className="cm-calc"><span>No target: commission on every job&rsquo;s profit. Profit <strong>{formatMoney(result.profit)}</strong></span><span className="op">=</span><span className="total">{formatMoney(result.commission)}</span></div>}
@@ -227,7 +233,9 @@ function TrackerTab({ data, rep, year, month, onRep, onMonth, onEdit, onPay, onE
                       <td className="cm-num">{line.fuelCharge || line.otherExpenses ? formatMoney(line.fuelCharge + line.otherExpenses) : "—"}{line.otherExpensesNote && <span className="cm-sub">{line.otherExpensesNote}</span>}</td>
                       <td className="cm-num"><strong>{formatMoney(calc.profit)}</strong></td>
                       <td className="cm-num">
-                        {target > 0 && calc.balanceAfter !== null
+                        {calc.agreed !== null
+                          ? <><strong>{formatMoney(calc.agreed)}</strong><span className="cm-sub">Agreed amount{target > 0 ? " · not in target" : ""}</span></>
+                          : target > 0 && calc.balanceAfter !== null
                           ? <><span className={calc.balanceAfter < 0 ? "cm-warn" : "cm-good"} style={{ fontWeight: 600 }}>{calc.balanceAfter < 0 ? `${formatMoney(-calc.balanceAfter)} to go` : `${formatMoney(calc.balanceAfter)} over`}</span>{calc.metTarget && <span className="cm-met">Target met here</span>}</>
                           : <><strong>{formatMoney(calc.commission ?? 0)}</strong><span className="cm-sub">{line.noCommission ? "No commission" : `${Math.round((line.rateOverride ?? rep.setting?.rate ?? 0) * 10000) / 100}%`}</span></>}
                       </td>
@@ -242,7 +250,40 @@ function TrackerTab({ data, rep, year, month, onRep, onMonth, onEdit, onPay, onE
           <div className="cm-note">Profit = amount − costs − fuel charge (other than self) − other expenses. {target > 0 ? `Each month starts ${formatMoney(target)} short; every job's profit (or loss) moves the balance, and commission is the rate on what the month ends above target.` : "Commission is the rate on each job's profit."} Due at the end of the month after the client&rsquo;s final payment.</div>
         </section>
       )}
+      <UncapturedJobs data={data} rep={rep} onCapture={onCapture} />
     </>
+  );
+}
+
+// 2026-11-30, user request: jobs linked to this sales rep (from February 2026, every status) that are not captured for commission yet.
+// "Add to commission" opens the job dialog filled in from the job; once saved, the job drops off this list.
+function UncapturedJobs({ data, rep, onCapture }: { data: Overview; rep: RepView; onCapture: (job: UncapturedJob) => void }) {
+  if (!rep.setting || rep.setting.listUncapturedJobs === false) return null;
+  const jobs = (data.uncaptured ?? []).filter((job) => job.salesRepresentativeId === rep.id);
+  return (
+    <section className="cm-card">
+      <header><h2>Jobs not captured yet · {rep.name}</h2><span className="cm-sub">Jobs with {rep.name} as sales rep since {formatDate(data.uncapturedFrom ?? null)} that have no commission line yet</span></header>
+      {jobs.length === 0 ? <div className="cm-empty">Every job for {rep.name} is captured.</div> : (
+        <div className="data-table-wrap">
+          <table className="data-table cm-table">
+            <thead><tr><th>Job</th><th>Date</th><th>Customer</th><th>Description</th><th>Status</th><th>Invoice</th>{data.canEdit && <th aria-label="Actions" />}</tr></thead>
+            <tbody>
+              {jobs.map((job) => (
+                <tr key={job.jobId}>
+                  <td><a href={job.href} target="_blank" rel="noreferrer"><strong>{job.jobNumber}</strong> <ExternalLink size={11} /></a></td>
+                  <td>{formatDate(job.date)}</td>
+                  <td className="wrap">{job.customerName || <span className="muted">—</span>}</td>
+                  <td className="wrap">{job.description || <span className="muted">—</span>}</td>
+                  <td><span className="cm-pill cm-pill-NONE">{job.statusLabel}</span></td>
+                  <td>{job.invoiceNumber ? <>{job.invoiceNumber}<span className="cm-sub">{formatDate(job.invoiceDate)}</span></> : <span className="muted">Not invoiced</span>}</td>
+                  {data.canEdit && <td><button type="button" className="quiet-button" onClick={() => onCapture(job)}><Plus size={13} /> Add to commission</button></td>}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
   );
 }
 
@@ -405,7 +446,7 @@ function RepSettingsTab({ data, onAddRep, onChanged }: { data: Overview; onAddRe
       {data.reps.length === 0 ? <div className="cm-empty">No sales representatives yet.</div> : (
         <div className="data-table-wrap">
           <table className="data-table cm-table">
-            <thead><tr><th>Sales rep</th><th>Commission rate</th><th>Monthly target (cost to company)</th><th /></tr></thead>
+            <thead><tr><th>Sales rep</th><th>Commission rate</th><th>Jobs not captured</th><th>Monthly target (cost to company)</th><th /></tr></thead>
             <tbody>{data.reps.map((rep) => <RepSettingRow key={rep.id} rep={rep} canEdit={data.canEdit} onChanged={onChanged} />)}</tbody>
           </table>
         </div>
@@ -418,6 +459,7 @@ function RepSettingsTab({ data, onAddRep, onChanged }: { data: Overview; onAddRe
 function RepSettingRow({ rep, canEdit, onChanged }: { rep: RepView; canEdit: boolean; onChanged: () => Promise<void> }) {
   const [rate, setRate] = useState(rep.setting ? String(Math.round(rep.setting.rate * 10000) / 100) : "");
   const [target, setTarget] = useState(rep.setting ? String(rep.setting.monthlyTarget) : "");
+  const [listJobs, setListJobs] = useState(rep.setting?.listUncapturedJobs !== false);
   const [state, setState] = useState<"" | "saving" | "saved">("");
   const [error, setError] = useState("");
   const rateNumber = Number(rate);
@@ -425,7 +467,7 @@ function RepSettingRow({ rep, canEdit, onChanged }: { rep: RepView; canEdit: boo
 
   async function save() {
     setState("saving"); setError("");
-    try { await commissionsApi(`/api/v1/commissions/reps/${rep.id}`, { method: "PUT", body: { ratePercent: rateNumber, monthlyTarget: parseMoney(target) } }); setState("saved"); await onChanged(); }
+    try { await commissionsApi(`/api/v1/commissions/reps/${rep.id}`, { method: "PUT", body: { ratePercent: rateNumber, monthlyTarget: parseMoney(target), listUncapturedJobs: listJobs } }); setState("saved"); await onChanged(); }
     catch (e) { setError(e instanceof Error ? e.message : "Could not save."); setState(""); }
   }
 
@@ -433,6 +475,7 @@ function RepSettingRow({ rep, canEdit, onChanged }: { rep: RepView; canEdit: boo
     <tr>
       <td><strong>{rep.name}</strong>{!rep.active && <span className="cm-sub">Inactive</span>}{!rep.setting && <span className="cm-sub cm-warn">Not set up yet</span>}</td>
       <td><div className="cm-money" style={{ maxWidth: 140, paddingLeft: 0, paddingRight: 9 }}><input aria-label={`${rep.name} commission rate`} inputMode="decimal" value={rate} disabled={!canEdit} onChange={(e) => { setRate(e.target.value); setState(""); }} placeholder="15" /><span>%</span></div></td>
+      <td><label className="cm-check"><input type="checkbox" aria-label={`List ${rep.name}'s jobs not captured`} checked={listJobs} disabled={!canEdit} onChange={(e) => { setListJobs(e.target.checked); setState(""); }} /> List</label></td>
       <td><div className="cm-money" style={{ maxWidth: 200 }}><span>R</span><input aria-label={`${rep.name} monthly target`} inputMode="decimal" value={target} disabled={!canEdit} onChange={(e) => { setTarget(e.target.value); setState(""); }} placeholder="0 = no target" /></div></td>
       <td>{canEdit && <span className="cm-row"><button type="button" className="quiet-button" disabled={!valid || state === "saving"} onClick={() => void save()}>{state === "saving" ? "Saving…" : "Save"}</button>{state === "saved" && <span className="cm-sub cm-good">Saved</span>}{error && <span className="cm-sub cm-bad">{error}</span>}</span>}</td>
     </tr>

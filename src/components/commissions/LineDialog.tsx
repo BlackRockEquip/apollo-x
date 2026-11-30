@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Plus, Trash2, X } from "lucide-react";
 import { lineInvoiced, lineMonth, lineProfit, money } from "@/lib/commissions/calc";
-import { commissionsApi, formatMoney, monthLabel, parseMoney, type JobHit, type LineView, type RepView } from "./types";
+import { commissionsApi, formatMoney, monthLabel, parseMoney, type JobHit, type LineView, type RepView, type UncapturedJob } from "./types";
 
 type InvoiceDraft = { invoiceNumber: string; invoicedOn: string; amount: string; clientPaidOn: string };
 type CostDraft = { description: string; amount: string };
@@ -14,20 +14,25 @@ const moneyText = (value: number) => (value ? String(value) : "");
 
 // Add or change one invoiced job for a sales rep (2026-11-25). Costs are separate lines (instead of =15990+110000+... in the
 // spreadsheet); every invoice needs the date it was invoiced, because that decides which month's target the profit counts towards.
-export function LineDialog({ reps, line, defaultRepId, onClose, onSaved }: { reps: RepView[]; line: LineView | null; defaultRepId: string; onClose: () => void; onSaved: () => void }) {
+// 2026-11-30: `fromJob` opens a new line already filled in from a job that is not captured yet (job, rep, description, invoice).
+export function LineDialog({ reps, line, defaultRepId, fromJob, onClose, onSaved }: { reps: RepView[]; line: LineView | null; defaultRepId: string; fromJob?: UncapturedJob | null; onClose: () => void; onSaved: () => void }) {
   const usableReps = reps.filter((rep) => rep.setting && (rep.active || rep.id === line?.salesRepresentativeId));
-  const [repId, setRepId] = useState(line?.salesRepresentativeId ?? (usableReps.some((r) => r.id === defaultRepId) ? defaultRepId : usableReps[0]?.id ?? ""));
-  const [jobId, setJobId] = useState<string | null>(line?.jobId ?? null);
-  const [jobReference, setJobReference] = useState(line?.jobReference ?? "");
+  const startRep = line?.salesRepresentativeId ?? fromJob?.salesRepresentativeId ?? defaultRepId;
+  const [repId, setRepId] = useState(line?.salesRepresentativeId ?? (usableReps.some((r) => r.id === startRep) ? startRep : usableReps[0]?.id ?? ""));
+  const [jobId, setJobId] = useState<string | null>(line?.jobId ?? fromJob?.jobId ?? null);
+  const [jobReference, setJobReference] = useState(line?.jobReference ?? fromJob?.jobNumber ?? "");
   const [hits, setHits] = useState<JobHit[]>([]);
-  const [description, setDescription] = useState(line?.description ?? "");
-  const [invoices, setInvoices] = useState<InvoiceDraft[]>(line ? line.invoices.map((inv) => ({ invoiceNumber: inv.invoiceNumber, invoicedOn: inv.invoicedOn, amount: moneyText(inv.amountExVat), clientPaidOn: inv.clientPaidOn ?? "" })) : [blankInvoice()]);
+  const [description, setDescription] = useState(line?.description ?? fromJob?.description ?? "");
+  const [invoices, setInvoices] = useState<InvoiceDraft[]>(line ? line.invoices.map((inv) => ({ invoiceNumber: inv.invoiceNumber, invoicedOn: inv.invoicedOn, amount: moneyText(inv.amountExVat), clientPaidOn: inv.clientPaidOn ?? "" })) : [fromJob ? { ...blankInvoice(), invoiceNumber: fromJob.invoiceNumber, invoicedOn: fromJob.invoiceDate ?? "" } : blankInvoice()]);
   const [costs, setCosts] = useState<CostDraft[]>(line && line.costs.length > 0 ? line.costs.map((c) => ({ description: c.description, amount: moneyText(c.amount) })) : [blankCost()]);
   const [fuelCharge, setFuelCharge] = useState(line ? moneyText(line.fuelCharge) : "");
   const [otherExpenses, setOtherExpenses] = useState(line ? moneyText(line.otherExpenses) : "");
   const [otherNote, setOtherNote] = useState(line?.otherExpensesNote ?? "");
   const [ratePercent, setRatePercent] = useState(line?.rateOverride !== null && line?.rateOverride !== undefined ? String(Math.round(line.rateOverride * 10000) / 100) : "");
-  const [noCommission, setNoCommission] = useState(line?.noCommission ?? false);
+  // 2026-11-30: how this job earns commission - the rep's rate, an agreed amount, or (rep without a target) another rate / none.
+  const [mode, setMode] = useState<"rate" | "agreed" | "other" | "none">(line?.agreedCommission !== null && line?.agreedCommission !== undefined ? "agreed" : line?.noCommission ? "none" : line?.rateOverride !== null && line?.rateOverride !== undefined ? "other" : "rate");
+  const [agreedText, setAgreedText] = useState(line?.agreedCommission ? String(line.agreedCommission) : "");
+  const noCommission = mode === "none";
   const [notes, setNotes] = useState(line?.notes ?? "");
   const [tried, setTried] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -59,13 +64,14 @@ export function LineDialog({ reps, line, defaultRepId, onClose, onSaved }: { rep
     costs: money(costs.reduce((sum, c) => sum + parseMoney(c.amount), 0)),
     fuelCharge: parseMoney(fuelCharge),
     otherExpenses: parseMoney(otherExpenses),
-    rateOverride: ratePercent.trim() ? Number(ratePercent) / 100 : null,
+    rateOverride: mode === "other" && ratePercent.trim() ? Number(ratePercent) / 100 : null,
     noCommission,
-  }), [invoices, costs, fuelCharge, otherExpenses, ratePercent, noCommission]);
+    agreedAmount: mode === "agreed" ? parseMoney(agreedText) : null,
+  }), [invoices, costs, fuelCharge, otherExpenses, ratePercent, noCommission, mode, agreedText]);
   const profit = lineProfit(calcLine);
   const month = lineMonth(invoices.filter((inv) => inv.invoicedOn));
   const rate = calcLine.rateOverride ?? rep?.setting?.rate ?? 0;
-  const lineCommission = noCommission ? 0 : money(Math.max(0, profit) * rate);
+  const lineCommission = noCommission ? 0 : mode === "agreed" ? parseMoney(agreedText) : money(Math.max(0, profit) * rate);
 
   const problems: string[] = [];
   if (!repId) problems.push("Pick the sales rep.");
@@ -73,7 +79,8 @@ export function LineDialog({ reps, line, defaultRepId, onClose, onSaved }: { rep
   if (invoices.length === 0) problems.push("Add at least one invoice.");
   if (invoices.some((inv) => !inv.invoiceNumber.trim())) problems.push("Every invoice needs its invoice number.");
   if (invoices.some((inv) => !inv.invoicedOn)) problems.push("Every invoice needs the date it was invoiced.");
-  if (ratePercent.trim() && !(Number(ratePercent) >= 0 && Number(ratePercent) <= 100)) problems.push("The rate must be between 0 and 100%.");
+  if (mode === "other" && !(ratePercent.trim() && Number(ratePercent) >= 0 && Number(ratePercent) <= 100)) problems.push("Enter the rate for this job (0 to 100%).");
+  if (mode === "agreed" && !(parseMoney(agreedText) > 0)) problems.push("Enter the agreed commission amount.");
 
   async function save() {
     setTried(true);
@@ -87,8 +94,9 @@ export function LineDialog({ reps, line, defaultRepId, onClose, onSaved }: { rep
       fuelCharge: parseMoney(fuelCharge),
       otherExpenses: parseMoney(otherExpenses),
       otherExpensesNote: otherNote,
-      rateOverridePercent: !hasTarget && ratePercent.trim() ? Number(ratePercent) : null,
-      noCommission: !hasTarget && noCommission,
+      rateOverridePercent: !hasTarget && mode === "other" && ratePercent.trim() ? Number(ratePercent) : null,
+      noCommission: !hasTarget && mode === "none",
+      agreedCommission: mode === "agreed" ? parseMoney(agreedText) : null,
       notes,
       invoices: invoices.map((inv) => ({ invoiceNumber: inv.invoiceNumber.trim(), invoicedOn: inv.invoicedOn, amountExVat: parseMoney(inv.amount), clientPaidOn: inv.clientPaidOn || null })),
       costs: costs.filter((c) => c.description.trim() || parseMoney(c.amount) !== 0).map((c) => ({ description: c.description, amount: parseMoney(c.amount) })),
@@ -175,10 +183,19 @@ export function LineDialog({ reps, line, defaultRepId, onClose, onSaved }: { rep
           </div>
           <div className="cm-sub" style={{ marginTop: -8 }}>The monthly target is not typed in here: the tracker takes it off by itself, in invoice-date order, so it can never come off twice in a month.</div>
 
-          {!hasTarget && rep?.setting && (
+          {rep?.setting && (
             <div className="cm-grid3">
-              <label className="cm-field"><span>Rate for this job (leave blank for {Math.round(rep.setting.rate * 10000) / 100}%)</span><input inputMode="decimal" value={ratePercent} onChange={(e) => setRatePercent(e.target.value)} placeholder={`${Math.round(rep.setting.rate * 10000) / 100}`} /></label>
-              <label className="cm-check" style={{ alignSelf: "end", minHeight: 36 }}><input type="checkbox" checked={noCommission} onChange={(e) => setNoCommission(e.target.checked)} /> No commission on this job</label>
+              <label className="cm-field"><span>Commission on this job</span>
+                <select value={mode} onChange={(e) => setMode(e.target.value as typeof mode)}>
+                  <option value="rate">Rep&rsquo;s rate ({Math.round(rep.setting.rate * 10000) / 100}% of profit)</option>
+                  <option value="agreed">Agreed amount</option>
+                  {!hasTarget && <option value="other">A different rate</option>}
+                  {!hasTarget && <option value="none">No commission</option>}
+                </select>
+              </label>
+              {mode === "agreed" && <label className="cm-field"><span>Agreed commission *</span><div className="cm-money"><span>R</span><input inputMode="decimal" placeholder="0.00" value={agreedText} onChange={(e) => setAgreedText(e.target.value)} /></div></label>}
+              {mode === "other" && <label className="cm-field"><span>Rate for this job *</span><div className="cm-money" style={{ paddingLeft: 0, paddingRight: 9 }}><input inputMode="decimal" value={ratePercent} onChange={(e) => setRatePercent(e.target.value)} placeholder={`${Math.round(rep.setting.rate * 10000) / 100}`} /><span>%</span></div></label>}
+              {mode === "agreed" && hasTarget && <span className="cm-sub" style={{ alignSelf: "end" }}>Kept out of {rep.name}&rsquo;s target and the %: this job pays the agreed amount on top.</span>}
             </div>
           )}
 
@@ -189,9 +206,11 @@ export function LineDialog({ reps, line, defaultRepId, onClose, onSaved }: { rep
             <div><span>− Costs</span><span>{formatMoney(calcLine.costs)}</span></div>
             <div><span>− Fuel charge and other expenses</span><span>{formatMoney(calcLine.fuelCharge + calcLine.otherExpenses)}</span></div>
             <div className="strong"><span>Profit</span><span>{formatMoney(profit)}</span></div>
-            {hasTarget
-              ? <div><span>Counts towards</span><span>{month ? `${rep!.name}'s ${monthLabel(month, true)} target` : "the month of the first invoice date"}</span></div>
-              : <div><span>Commission on this job ({noCommission ? "none" : `${Math.round(rate * 10000) / 100}%`})</span><span>{formatMoney(lineCommission)}</span></div>}
+            {mode === "agreed"
+              ? <div><span>Agreed commission{month ? ` · paid with ${monthLabel(month, true)}` : ""}{hasTarget ? " · not counted towards the target" : ""}</span><span>{formatMoney(lineCommission)}</span></div>
+              : hasTarget
+                ? <div><span>Counts towards</span><span>{month ? `${rep!.name}'s ${monthLabel(month, true)} target` : "the month of the first invoice date"}</span></div>
+                : <div><span>Commission on this job ({noCommission ? "none" : `${Math.round(rate * 10000) / 100}%`})</span><span>{formatMoney(lineCommission)}</span></div>}
           </div>
 
           {tried && problems.length > 0 && <div className="inline-error" style={{ borderRadius: 7 }}>{problems.join(" ")}</div>}

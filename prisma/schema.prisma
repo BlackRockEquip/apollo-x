@@ -3426,6 +3426,8 @@ model CommissionRepSetting {
   rate                  Decimal  @db.Decimal(6, 4)
   // 0 = no target: commission on every line's profit.
   monthlyTarget         Decimal  @default(0) @db.Decimal(14, 2)
+  // 2026-11-30: list this rep's jobs (Jobs & WIP) that have no commission line yet. Off for e.g. "Internal Sales".
+  listUncapturedJobs    Boolean  @default(true)
   updatedById           String?
   createdAt             DateTime @default(now())
   updatedAt             DateTime @updatedAt
@@ -3452,6 +3454,9 @@ model CommissionLine {
   // Only used for a rep with no target: a different rate for this line, or no commission at all.
   rateOverride          Decimal?  @db.Decimal(6, 4)
   noCommission          Boolean   @default(false)
+  // 2026-11-30: an agreed commission amount for this job instead of a percentage. For a rep with a target, the job's profit still
+  // counts towards the target but earns no %, and the amount is paid only in a month where the target is met (see calc.ts).
+  agreedCommission      Decimal?  @db.Decimal(14, 2)
   notes                 String?
   createdById           String?
   updatedById           String?

@@ -3,18 +3,20 @@ import type { MonthResult } from "@/lib/commissions/calc";
 // What the Commissions screens get back from /api/v1/commissions. Written out here (not imported from the service) so the screens
 // never pull server code into the browser. calc.ts is pure and safe to import.
 
-export type RepSetting = { rate: number; monthlyTarget: number };
+export type RepSetting = { rate: number; monthlyTarget: number; listUncapturedJobs?: boolean };
 export type RepView = { id: string; name: string; active: boolean; setting: RepSetting | null; months: Record<string, MonthResult>; lineCount: number; payoutCount: number };
 export type InvoiceView = { id?: string; invoiceNumber: string; invoicedOn: string; amountExVat: number; clientPaidOn: string | null };
 export type CostView = { id?: string; description: string; amount: number };
 export type LineView = {
   id: string; salesRepresentativeId: string; jobId: string | null; jobReference: string; jobNumber: string | null; description: string; periodMonth: string;
-  fuelCharge: number; otherExpenses: number; otherExpensesNote: string; rateOverride: number | null; noCommission: boolean; notes: string;
+  fuelCharge: number; otherExpenses: number; otherExpensesNote: string; rateOverride: number | null; noCommission: boolean; agreedCommission: number | null; notes: string;
   invoices: InvoiceView[]; costs: CostView[]; costsTotal: number; createdAt: string; updatedAt: string;
 };
 export type FuelView = { id: string; salesRepresentativeId: string; month: string; amount: number };
 export type PayoutView = { id: string; salesRepresentativeId: string; month: string; amount: number; paidOn: string; note: string };
-export type Overview = { today: string; canEdit: boolean; reps: RepView[]; lines: LineView[]; fuel: FuelView[]; payouts: PayoutView[] };
+// 2026-11-30: a job linked to a sales rep that has no commission line yet.
+export type UncapturedJob = { jobId: string; jobNumber: string; href: string; salesRepresentativeId: string; description: string; customerName: string; status: string; statusLabel: string; date: string; invoiceNumber: string; invoiceDate: string | null };
+export type Overview = { today: string; canEdit: boolean; reps: RepView[]; lines: LineView[]; fuel: FuelView[]; payouts: PayoutView[]; uncaptured?: UncapturedJob[]; uncapturedFrom?: string };
 export type JobHit = { id: string; jobNumber: string; description: string; salesRepresentativeId: string | null; machine: string; customerName: string };
 
 export async function commissionsApi<T>(url: string, init?: { method?: string; body?: unknown }): Promise<T> {

@@ -51,7 +51,9 @@ export function buildStatementHtml(data: Overview, rep: RepView, options: Statem
       const line = byId.get(calc.id) as LineView | undefined;
       if (!line) return "";
       const first = line.invoices.map((i) => i.invoicedOn).sort()[0] ?? null;
-      const last = target > 0 && calc.balanceAfter !== null
+      const last = calc.agreed !== null
+        ? `${formatMoney(calc.agreed)}<br><em style="color:#155fca">Agreed amount${target > 0 ? " · not in target" : ""}</em>`
+        : target > 0 && calc.balanceAfter !== null
         ? `${calc.balanceAfter < 0 ? `${formatMoney(-calc.balanceAfter)} to go` : `${formatMoney(calc.balanceAfter)} over`}${calc.metTarget ? "<br><em>Target met</em>" : ""}`
         : formatMoney(calc.commission ?? 0);
       return `<tr>
@@ -64,9 +66,10 @@ export function buildStatementHtml(data: Overview, rep: RepView, options: Statem
         <td class="n">${last}</td>
       </tr>`;
     }).join("");
+    const agreedPart = r.agreedCommission > 0 ? ` + agreed amounts ${formatMoney(r.agreedCommission)} = <b>${formatMoney(r.commission)}</b>` : "";
     const sum = target > 0
-      ? `Profit ${formatMoney(r.profit)} − target ${formatMoney(target)} = ${formatMoney(r.aboveTarget)} above target × ${Math.round(r.rate * 10000) / 100}% = <b>${formatMoney(r.commission)}</b>`
-      : `Commission on each job's profit = <b>${formatMoney(r.commission)}</b>`;
+      ? `Profit ${formatMoney(r.profit)} − target ${formatMoney(target)} = ${formatMoney(r.aboveTarget)} above target × ${Math.round(r.rate * 10000) / 100}% = ${agreedPart ? formatMoney(r.percentCommission) : `<b>${formatMoney(r.commission)}</b>`}${agreedPart}${r.agreedCommission > 0 ? "<br><small>Jobs on an agreed amount are not counted towards the target or the %; they pay their agreed amount on top.</small>" : ""}`
+      : `Commission on each job (rate on profit, or the agreed amount) = <b>${formatMoney(r.commission)}</b>`;
     return `<section class="month">
       <h3>${esc(monthLabel(r.month, true))}</h3>
       <table><thead><tr><th>Job</th><th>Invoiced</th><th>Description</th><th class="n">Amount ex VAT</th><th class="n">Costs &amp; expenses</th><th class="n">Profit</th><th class="n">${target > 0 ? "Target balance" : "Commission"}</th></tr></thead>
@@ -107,7 +110,7 @@ export function buildStatementHtml(data: Overview, rep: RepView, options: Statem
   <tfoot><tr><td>Total</td><td class="n">${formatMoney(totals.profit)}</td>${target > 0 ? "<td></td>" : ""}<td class="n">${formatMoney(totals.commission)}</td><td class="n">${formatMoney(totals.paid)}</td><td class="n">${totals.owed > 0.004 ? `${formatMoney(totals.owed)} owed` : ""}${totals.owed > 0.004 && totals.overpaid > 0.004 ? "<br>" : ""}${totals.overpaid > 0.004 ? `${formatMoney(totals.overpaid)} paid over` : ""}</td><td></td></tr></tfoot></table>`}
   ${jobSections ? `<h2>Jobs per month</h2>${jobSections}` : ""}
   ${payments.length ? `<h2>Payments</h2><table><thead><tr><th>Paid on</th><th>For month</th><th class="n">Amount</th><th>Note</th></tr></thead><tbody>${paymentRows}</tbody></table>` : ""}
-  <p class="note">Profit = invoiced amount (ex VAT) − costs − fuel charge (other than self) − other expenses. A job counts in the month of its first invoice.${target > 0 ? ` Each month's profit first covers the monthly target of ${formatMoney(target)}; commission is ${Math.round((rep.setting?.rate ?? 0) * 10000) / 100}% of what the month makes above it.` : " Commission is the rate on each job's profit."} Commission is due at the end of the month after the client's final payment. Each month stands on its own: a payment above what a month works out to is shown, not moved to another month.</p>
+  <p class="note">Profit = invoiced amount (ex VAT) − costs − fuel charge (other than self) − other expenses. A job counts in the month of its first invoice. A job on an agreed commission amount pays that amount and is not counted towards the target or the percentage.${target > 0 ? ` Each month's profit first covers the monthly target of ${formatMoney(target)}; commission is ${Math.round((rep.setting?.rate ?? 0) * 10000) / 100}% of what the month makes above it.` : " Commission is the rate on each job's profit."} Commission is due at the end of the month after the client's final payment. Each month stands on its own: a payment above what a month works out to is shown, not moved to another month.</p>
   </body></html>`;
 }
 

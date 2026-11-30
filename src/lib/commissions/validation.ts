@@ -20,6 +20,8 @@ export const commissionLineInput = z.object({
   otherExpensesNote: optionalText(300),
   rateOverridePercent: ratePercent.nullable().optional(),
   noCommission: z.boolean().optional().default(false),
+  // 2026-11-30: an agreed commission amount for this job instead of a percentage (null = percentage).
+  agreedCommission: positive.nullable().optional(),
   notes: optionalText(2000),
   invoices: z.array(z.object({
     invoiceNumber: z.string().trim().min(1, "Enter the invoice number").max(80),
@@ -37,6 +39,8 @@ export type CommissionLineInput = z.infer<typeof commissionLineInput>;
 export const repSettingInput = z.object({
   ratePercent,
   monthlyTarget: positive,
+  // 2026-11-30: list the rep's jobs that are not captured for commission yet (omit = keep as is).
+  listUncapturedJobs: z.boolean().optional(),
 });
 
 // 2026-11-30: add a sales rep straight from the Commissions screen (same company list as Settings > Users > User Setup and the job

@@ -1,10 +1,12 @@
 import type { Prisma } from "@prisma/client";
 import type { RequestContext } from "@/lib/auth/context-types";
 import { requireModule, requireTenantPermission } from "@/lib/auth/guards";
+import { JOB_STATUS_LABELS } from "@/lib/jobs/ui";
+import { jobHref } from "@/lib/jobs/job-href";
 import { recordAudit } from "@/lib/audit/service";
 import { CommissionError } from "@/lib/http/errors";
 import { prisma } from "@/lib/prisma";
-import { computeRepMonths, lineMonth, money, type CalcLine } from "@/lib/commissions/calc";
+import { computeRepMonths, lineMonth, money, referenceTokens, type CalcLine } from "@/lib/commissions/calc";
 import { commissionLineInput, fuelInput, newRepInput, payoutInput, repSettingInput } from "@/lib/commissions/validation";
 
 // ---------------------------------------------------------------------------
@@ -35,6 +37,11 @@ const isoDate = (date: Date) => date.toISOString().slice(0, 10);
 const toDate = (value: string) => new Date(`${value}T00:00:00.000Z`);
 const todayIso = () => new Date().toISOString().slice(0, 10);
 
+// 2026-11-30, user request: jobs linked to a sales rep that are not captured for commission yet are listed ("jobs not completed
+// yet"), from February 2026 (user's choice), every status. A job's date is its date received, else when it was created.
+export const UNCAPTURED_JOBS_FROM = "2026-02-01";
+
+
 const lineInclude = {
   invoices: { orderBy: [{ sortOrder: "asc" as const }, { invoicedOn: "asc" as const }] },
   costs: { orderBy: [{ sortOrder: "asc" as const }] },
@@ -58,6 +65,7 @@ function lineView(row: LineRow) {
     otherExpensesNote: row.otherExpensesNote ?? "",
     rateOverride: row.rateOverride === null ? null : num(row.rateOverride),
     noCommission: row.noCommission,
+    agreedCommission: row.agreedCommission === null ? null : num(row.agreedCommission),
     notes: row.notes ?? "",
     invoices: row.invoices.map((inv) => ({ id: inv.id, invoiceNumber: inv.invoiceNumber, invoicedOn: isoDate(inv.invoicedOn), amountExVat: num(inv.amountExVat), clientPaidOn: inv.clientPaidOn ? isoDate(inv.clientPaidOn) : null })),
     costs,
@@ -79,6 +87,7 @@ function calcLineOf(line: CommissionLineView): CalcLine & { periodMonth: string;
     otherExpenses: line.otherExpenses,
     rateOverride: line.rateOverride,
     noCommission: line.noCommission,
+    agreedAmount: line.agreedCommission,
     createdAt: line.createdAt,
   };
 }
@@ -97,15 +106,43 @@ export async function getCommissionsOverview(ctx: RequestContext) {
   const payouts = payoutRows.map((row) => ({ id: row.id, salesRepresentativeId: row.salesRepresentativeId, month: row.month, amount: num(row.amount), paidOn: isoDate(row.paidOn), note: row.note ?? "" }));
   const fuel = fuelRows.map((row) => ({ id: row.id, salesRepresentativeId: row.salesRepresentativeId, month: row.month, amount: num(row.amount) }));
   const repViews = reps.map((rep) => {
-    const setting = rep.commissionSetting ? { rate: num(rep.commissionSetting.rate), monthlyTarget: num(rep.commissionSetting.monthlyTarget) } : null;
+    const setting = rep.commissionSetting ? { rate: num(rep.commissionSetting.rate), monthlyTarget: num(rep.commissionSetting.monthlyTarget), listUncapturedJobs: rep.commissionSetting.listUncapturedJobs } : null;
     const repLines = lines.filter((line) => line.salesRepresentativeId === rep.id);
     const repPayouts = payouts.filter((p) => p.salesRepresentativeId === rep.id);
     const months = setting ? computeRepMonths({ rep: setting, lines: repLines.map(calcLineOf), payouts: repPayouts.map((p) => ({ month: p.month, amount: p.amount })), today }) : {};
     return { id: rep.id, name: rep.name, active: rep.active, setting, months, lineCount: repLines.length, payoutCount: repPayouts.length };
   }).filter((rep) => rep.active || rep.lineCount > 0 || rep.payoutCount > 0 || rep.setting);
+  // Jobs not captured yet: for reps set up for commission with "list jobs not captured" on.
+  const listedRepIds = reps.filter((rep) => rep.commissionSetting?.listUncapturedJobs).map((rep) => rep.id);
+  const capturedJobIds = new Set(lines.map((line) => line.jobId).filter((id): id is string => Boolean(id)));
+  const capturedRefs = new Set(lines.flatMap((line) => referenceTokens(line.jobReference)));
+  const from = toDate(UNCAPTURED_JOBS_FROM);
+  const jobRows = listedRepIds.length === 0 ? [] : await prisma.job.findMany({
+    where: { companyId, salesRepresentativeId: { in: listedRepIds }, OR: [{ dateReceived: { gte: from } }, { dateReceived: null, createdAt: { gte: from } }] },
+    orderBy: [{ dateReceived: "desc" }, { createdAt: "desc" }],
+    take: 1000,
+    select: { id: true, jobNumber: true, draftNumber: true, status: true, description: true, dateReceived: true, createdAt: true, invoiceNumber: true, invoiceDate: true, salesRepresentativeId: true, machineModel: true, componentModel: true, customer: { select: { name: true, tradingName: true } } },
+  });
+  const uncaptured = jobRows
+    .filter((job) => !capturedJobIds.has(job.id) && !(job.jobNumber && capturedRefs.has(job.jobNumber.toUpperCase())))
+    .map((job) => ({
+      jobId: job.id,
+      jobNumber: job.jobNumber || job.draftNumber,
+      href: jobHref(job),
+      salesRepresentativeId: job.salesRepresentativeId as string,
+      description: job.description || job.componentModel || job.machineModel || "",
+      customerName: job.customer?.tradingName || job.customer?.name || "",
+      status: job.status,
+      statusLabel: JOB_STATUS_LABELS[job.status] ?? job.status,
+      date: isoDate(job.dateReceived ?? job.createdAt),
+      invoiceNumber: job.invoiceNumber ?? "",
+      invoiceDate: job.invoiceDate ? isoDate(job.invoiceDate) : null,
+    }));
   return {
     today,
     canEdit: ctx.tenantPermissions.has("COMMISSIONS_EDIT") && ctx.moduleAccess.get("COMMISSIONS") === "FULL",
+    uncapturedFrom: UNCAPTURED_JOBS_FROM,
+    uncaptured,
     reps: repViews,
     lines,
     fuel,
@@ -129,6 +166,8 @@ async function jobInCompany(companyId: string, jobId: string | null | undefined)
 function lineData(input: ReturnType<typeof commissionLineInput.parse>, rateApplies: boolean) {
   const periodMonth = lineMonth(input.invoices);
   if (!periodMonth) throw new CommissionError("INVOICE_DATE_REQUIRED", "Every invoice needs the date it was invoiced.", 400);
+  // 2026-11-30: an agreed amount replaces the percentage on this job (for any rep), so a per-line rate / "no commission" is cleared.
+  const agreed = input.agreedCommission !== null && input.agreedCommission !== undefined ? input.agreedCommission : null;
   return {
     jobReference: input.jobReference,
     description: input.description ?? null,
@@ -137,8 +176,9 @@ function lineData(input: ReturnType<typeof commissionLineInput.parse>, rateAppli
     otherExpenses: input.otherExpenses,
     otherExpensesNote: input.otherExpensesNote ?? null,
     // A different rate or "no commission" on one line only applies to a rep with no monthly target (see calc.ts).
-    rateOverride: rateApplies && input.rateOverridePercent !== null && input.rateOverridePercent !== undefined ? input.rateOverridePercent / 100 : null,
-    noCommission: rateApplies ? input.noCommission : false,
+    rateOverride: agreed === null && rateApplies && input.rateOverridePercent !== null && input.rateOverridePercent !== undefined ? input.rateOverridePercent / 100 : null,
+    noCommission: agreed === null && rateApplies ? input.noCommission : false,
+    agreedCommission: agreed,
     notes: input.notes ?? null,
   };
 }
@@ -151,7 +191,7 @@ function childRows(input: ReturnType<typeof commissionLineInput.parse>) {
 }
 
 function auditSummary(line: CommissionLineView) {
-  return { jobReference: line.jobReference, periodMonth: line.periodMonth, salesRepresentativeId: line.salesRepresentativeId, invoices: line.invoices.map((i) => `${i.invoiceNumber} ${i.invoicedOn} ${i.amountExVat}`), costsTotal: line.costsTotal, fuelCharge: line.fuelCharge, otherExpenses: line.otherExpenses };
+  return { jobReference: line.jobReference, periodMonth: line.periodMonth, salesRepresentativeId: line.salesRepresentativeId, invoices: line.invoices.map((i) => `${i.invoiceNumber} ${i.invoicedOn} ${i.amountExVat}`), costsTotal: line.costsTotal, fuelCharge: line.fuelCharge, otherExpenses: line.otherExpenses, agreedCommission: line.agreedCommission };
 }
 
 export async function createCommissionLine(ctx: RequestContext, raw: unknown) {
@@ -209,14 +249,14 @@ export async function setCommissionRepSetting(ctx: RequestContext, salesRepresen
   const companyId = requireWrite(ctx);
   const input = repSettingInput.parse(raw);
   const rep = await repInCompany(companyId, salesRepresentativeId);
-  const data = { rate: input.ratePercent / 100, monthlyTarget: input.monthlyTarget, updatedById: ctx.userId };
+  const data = { rate: input.ratePercent / 100, monthlyTarget: input.monthlyTarget, updatedById: ctx.userId, ...(input.listUncapturedJobs === undefined ? {} : { listUncapturedJobs: input.listUncapturedJobs }) };
   const saved = await prisma.commissionRepSetting.upsert({ where: { salesRepresentativeId: rep.id }, create: { companyId, salesRepresentativeId: rep.id, ...data }, update: data });
   await recordAudit(ctx, {
     source: "API", module: "COMMISSIONS", entityType: "CommissionRepSetting", entityId: saved.id, action: "COMMISSION_REP_SETTING_SAVED",
     beforeData: rep.commissionSetting ? { rate: num(rep.commissionSetting.rate), monthlyTarget: num(rep.commissionSetting.monthlyTarget) } : undefined,
-    afterData: { rep: rep.name, rate: input.ratePercent / 100, monthlyTarget: input.monthlyTarget },
+    afterData: { rep: rep.name, rate: input.ratePercent / 100, monthlyTarget: input.monthlyTarget, listUncapturedJobs: saved.listUncapturedJobs },
   });
-  return { salesRepresentativeId: rep.id, rate: num(saved.rate), monthlyTarget: num(saved.monthlyTarget) };
+  return { salesRepresentativeId: rep.id, rate: num(saved.rate), monthlyTarget: num(saved.monthlyTarget), listUncapturedJobs: saved.listUncapturedJobs };
 }
 
 /**

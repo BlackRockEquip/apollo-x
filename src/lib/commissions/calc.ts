@@ -11,6 +11,9 @@
 //     R66 002.03 - target R45 000 = R21 002.03 x 15% = R3 150.30. A per-line rate or "no commission" does not apply here.
 //   - Rep WITHOUT a target: commission = rate x each line's profit (a loss earns nothing), with an optional rate for one line
 //     or no commission on that line.
+//   - 2026-11-30: a job can have an AGREED commission amount instead of a percentage. It is kept out of the target and the %
+//     altogether (user decision): its profit does not count towards the month's target or the % sum, and it always pays its agreed
+//     amount on top - so it is never paid twice. Same for a rep with no target.
 //   - Commission for a month is due at the end of the month after the client's final payment of the last unpaid invoice in it.
 // The rep's own fuel used for the month is kept beside this and never enters the sums.
 // ---------------------------------------------------------------------------
@@ -24,6 +27,8 @@ export type CalcLine = {
   otherExpenses: number;
   rateOverride: number | null;
   noCommission: boolean;
+  /** Agreed commission amount for this job instead of a percentage (null = percentage). */
+  agreedAmount?: number | null;
   /** Tie-breaker for lines invoiced on the same day (ISO timestamp). */
   createdAt?: string;
 };
@@ -35,12 +40,15 @@ export type LineResult = {
   id: string;
   invoiced: number;
   profit: number;
-  /** Target balance after this line (negative = still to go). Null for a rep with no target. */
+  /** Target balance after this line (negative = still to go). Null for a rep with no target and for agreed-amount lines. */
   balanceAfter: number | null;
   /** True on the line that took the month over its target. */
   metTarget: boolean;
-  /** Commission earned by this line (no-target reps only; a target month earns as a whole). */
+  /** Commission earned by this line: no-target reps, and agreed-amount lines. A target month's percentage commission is earned by
+   *  the month as a whole, so it is null on percentage lines. */
   commission: number | null;
+  /** The agreed amount when this line is on an agreed commission (kept out of the target and the %). */
+  agreed: number | null;
   clientPaid: boolean;
 };
 
@@ -48,9 +56,16 @@ export type MonthResult = {
   month: string;
   lineCount: number;
   invoiced: number;
+  /** Profit counted towards the target and the % (agreed-amount jobs left out). */
   profit: number;
+  /** Profit on agreed-amount jobs (shown, not counted towards the target). */
+  agreedProfit: number;
   target: number;
   aboveTarget: number;
+  /** rate x above-target profit (target rep) or the sum of percentage lines (no-target rep). */
+  percentCommission: number;
+  /** Agreed amounts on this month's jobs (always paid, on top). */
+  agreedCommission: number;
   targetMet: boolean;
   /** Job reference of the line that took the month over its target. */
   metById: string | null;
@@ -67,6 +82,11 @@ export type MonthResult = {
   totalInvoices: number;
   lines: LineResult[];
 };
+
+/** Job numbers a commission line's typed reference covers ("BRE743 / BRE744" covers both). Used to tell which jobs are captured. */
+export function referenceTokens(reference: string): string[] {
+  return reference.toUpperCase().split(/[^A-Z0-9]+/).filter((token) => token.length >= 2);
+}
 
 export function money(value: number): number {
   return Math.round((value + Number.EPSILON) * 100) / 100;
@@ -117,25 +137,31 @@ export function computeMonth(month: string, rep: CalcRep, lines: readonly CalcLi
   const target = rep.monthlyTarget > 0 ? money(rep.monthlyTarget) : 0;
   let balance = -target;
   let metById: string | null = null;
-  let perLineTotal = 0;
   const results: LineResult[] = sorted.map((line) => {
     const profit = lineProfit(line);
     const clientPaid = line.invoices.length > 0 && line.invoices.every((inv) => Boolean(inv.clientPaidOn));
+    const agreed = line.agreedAmount !== null && line.agreedAmount !== undefined && !line.noCommission ? money(line.agreedAmount) : null;
+    // Agreed-amount job: out of the target and the %, pays its agreed amount.
+    if (agreed !== null) return { id: line.id, invoiced: lineInvoiced(line), profit, balanceAfter: null, metTarget: false, commission: agreed, agreed, clientPaid };
     if (target > 0) {
       const before = balance;
       balance = money(balance + profit);
       const met = before < 0 && balance >= 0 && metById === null;
       if (met) metById = jobRefs[line.id] ?? line.id;
-      return { id: line.id, invoiced: lineInvoiced(line), profit, balanceAfter: balance, metTarget: met, commission: null, clientPaid };
+      return { id: line.id, invoiced: lineInvoiced(line), profit, balanceAfter: balance, metTarget: met, commission: null, agreed: null, clientPaid };
     }
     const rate = line.rateOverride ?? rep.rate;
     const commission = line.noCommission ? 0 : money(Math.max(0, profit) * rate);
-    perLineTotal += commission;
-    return { id: line.id, invoiced: lineInvoiced(line), profit, balanceAfter: null, metTarget: false, commission, clientPaid };
+    return { id: line.id, invoiced: lineInvoiced(line), profit, balanceAfter: null, metTarget: false, commission, agreed: null, clientPaid };
   });
-  const profit = money(results.reduce((sum, r) => sum + r.profit, 0));
+  const counted = results.filter((r) => r.agreed === null);
+  const profit = money(counted.reduce((sum, r) => sum + r.profit, 0));
+  const agreedProfit = money(results.filter((r) => r.agreed !== null).reduce((sum, r) => sum + r.profit, 0));
   const aboveTarget = target > 0 ? money(Math.max(0, profit - target)) : 0;
-  const commission = target > 0 ? money(aboveTarget * rep.rate) : money(perLineTotal);
+  const targetMet = target > 0 ? profit >= target : true;
+  const percentCommission = target > 0 ? money(aboveTarget * rep.rate) : money(counted.reduce((sum, r) => sum + (r.commission ?? 0), 0));
+  const agreedCommission = money(results.reduce((sum, r) => sum + (r.agreed ?? 0), 0));
+  const commission = money(percentCommission + agreedCommission);
   const paidRounded = money(paid);
   const owed = money(Math.max(0, commission - paidRounded));
   const allInvoices = sorted.flatMap((line) => line.invoices);
@@ -156,9 +182,12 @@ export function computeMonth(month: string, rep: CalcRep, lines: readonly CalcLi
     lineCount: sorted.length,
     invoiced: money(results.reduce((sum, r) => sum + r.invoiced, 0)),
     profit,
+    agreedProfit,
     target,
     aboveTarget,
-    targetMet: target > 0 ? profit >= target : true,
+    percentCommission,
+    agreedCommission,
+    targetMet,
     metById,
     rate: rep.rate,
     commission,

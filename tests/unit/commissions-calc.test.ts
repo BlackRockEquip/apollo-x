@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { computeMonth, computeRepMonths, endOfFollowingMonth, lineMonth, lineProfit, type CalcLine } from "@/lib/commissions/calc";
+import { computeMonth, computeRepMonths, endOfFollowingMonth, lineMonth, lineProfit, referenceTokens, type CalcLine } from "@/lib/commissions/calc";
 
 // Figures from the company's Commissions.xlsx (Vernon, Denis and Tim tabs).
 function line(id: string, invoices: Array<[number, string, string | null]>, costs: number, fuel = 0, other = 0, extra: Partial<CalcLine> = {}): CalcLine {
@@ -152,5 +152,52 @@ describe("dates and status", () => {
     expect(Object.keys(months)).toEqual(["2026-02", "2026-03"]);
     expect(months["2026-03"].commission).toBe(2250);
     expect(months["2026-03"].metById).toBe("BRE1");
+  });
+});
+
+describe("agreed commission amount on a job (2026-11-30): kept out of the target and the %", () => {
+  it("target rep: the job pays its agreed amount on top; its profit does not count towards the target or the %", () => {
+    const lines = [
+      line("agreed", [[80000, "2026-12-02", null]], 50000, 0, 0, { agreedAmount: 2000 }),
+      line("pct", [[110000, "2026-12-05", null]], 50000),
+    ];
+    const month = computeMonth("2026-12", VERNON, lines, 0, "2026-12-10", { pct: "BRE2" });
+    expect(month.profit).toBe(60000);
+    expect(month.agreedProfit).toBe(30000);
+    expect(month.aboveTarget).toBe(15000);
+    expect(month.percentCommission).toBe(2250);
+    expect(month.agreedCommission).toBe(2000);
+    expect(month.commission).toBe(4250);
+    expect(month.metById).toBe("BRE2");
+    const agreed = month.lines.find((l) => l.id === "agreed")!;
+    expect(agreed.balanceAfter).toBeNull();
+    expect(agreed.commission).toBe(2000);
+  });
+  it("target rep: the agreed amount is paid even in a month where the target is not met", () => {
+    const lines = [line("agreed", [[300000, "2026-12-02", null]], 100000, 0, 0, { agreedAmount: 2500 }), line("pct", [[20000, "2026-12-03", null]], 10000)];
+    const month = computeMonth("2026-12", VERNON, lines, 0, "2026-12-10");
+    expect(month.profit).toBe(10000);
+    expect(month.targetMet).toBe(false);
+    expect(month.percentCommission).toBe(0);
+    expect(month.commission).toBe(2500);
+    expect(month.status).toBe("WAITING_CLIENT");
+  });
+  it("no-target rep: the job earns its agreed amount whatever the profit", () => {
+    const lines = [line("a", [[10000, "2026-12-02", null]], 9000, 0, 0, { agreedAmount: 1500 }), line("b", [[10000, "2026-12-03", null]], 5000)];
+    const month = computeMonth("2026-12", { rate: 0.2, monthlyTarget: 0 }, lines, 0, "2026-12-10");
+    expect(month.lines.map((l) => l.commission)).toEqual([1500, 1000]);
+    expect(month.commission).toBe(2500);
+  });
+  it("months without agreed amounts work out exactly as before (Vernon November R3 150.30)", () => {
+    const lines = [line("x", [[66002.03 + 45000, "2026-11-10", null]], 45000)];
+    expect(computeMonth("2026-11", VERNON, lines, 0, "2026-11-25").commission).toBe(3150.3);
+  });
+});
+
+describe("matching jobs to commission lines (jobs not captured yet)", () => {
+  it("a typed reference covers every job number in it", () => {
+    expect(referenceTokens("BRE743 / BRE744")).toEqual(["BRE743", "BRE744"]);
+    expect(referenceTokens("bre1178")).toEqual(["BRE1178"]);
+    expect(referenceTokens("Afrimat")).toEqual(["AFRIMAT"]);
   });
 });
