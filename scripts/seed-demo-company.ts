@@ -7,7 +7,8 @@
 // on hand, mechanics and sales representatives, and about twenty jobs spread
 // across every job type and status (parts lists, reserved stock, an RFQ with
 // saved quotes, outwork, a field service report, a warranty claim, a PEX supply
-// and a picking slip).
+// and a picking slip). seed-demo-extras.ts then fills every other module (twelve months of history for the dashboard,
+// commissions, failure reports with photos, testing reports, Tech Training, PEX units, job kits, notifications...).
 //
 // Only the demo company (TEST_DEMO) is ever touched. Nothing is emailed: the demo
 // company has no SMTP settings and every address uses example.com.
@@ -38,6 +39,7 @@ import {
   upsertJobWarranty,
 } from "../src/lib/jobs/service";
 import { recordRfqQuote, requestRfqFromSupplier, saveRfqQuoteLines, setPreferredQuoteLine } from "../src/lib/rfq/service";
+import { seedDemoExtras, seedDemoHistory, type DemoRefs } from "./seed-demo-extras";
 
 const COMPANY_CODE = "TEST_DEMO";
 // 2026-10-29: renamed from "Test Demo" for the public live demo (docs/demo-site.md). Fictional company and people.
@@ -117,7 +119,7 @@ async function wipeCompany(companyId: string) {
   // Demo logins that belong to no other company.
   for (const userId of userIds) {
     const other = await prisma.companyMembership.count({ where: { userId } });
-    if (other === 0) await prisma.userIdentity.delete({ where: { id: userId } }).catch(() => undefined);
+    if (other === 0) await prisma.userIdentity.delete({ where: { id: userId } }).catch((error) => console.warn(`  ! could not remove login ${userId}: ${String(error).split("\n")[0].slice(0, 160)}`));
   }
 }
 
@@ -310,6 +312,7 @@ async function main() {
     { email: `mechanic@${EMAIL_DOMAIN}`, name: "Bongani Nkosi", role: "USER", label: "Mechanic (can only edit notes, parts and outwork on a job)" },
   ];
   let adminId = "";
+  const userIds: Record<string, string> = {};
   for (const u of USERS) {
     const user = await prisma.userIdentity.upsert({
       where: { email: u.email },
@@ -318,6 +321,7 @@ async function main() {
     });
     await prisma.companyMembership.create({ data: { userId: user.id, companyId, role: u.role } });
     if (u.role === "COMPANY_ADMIN") adminId = user.id;
+    userIds[u.email.split("@")[0]] = user.id;
   }
 
   const ctx: RequestContext = {
@@ -333,6 +337,7 @@ async function main() {
     supportMode: null,
     moduleAccess: new Map(modules.map((m) => [m, "FULL" as const])),
     correlationId: "demo-seed",
+    industryBuild: "WORKSHOP",
   };
 
   // --- Staff ----------------------------------------------------------------------
@@ -421,9 +426,15 @@ async function main() {
     }
   }
 
-  // --- Jobs ---------------------------------------------------------------------------
-  log("Creating jobs...");
+  // --- History, then the live jobs ------------------------------------------------------
   const jobIds = new Map<string, string>();
+  const refs: DemoRefs = {
+    ctx, companyId, emailDomain: EMAIL_DOMAIN, password: PASSWORD,
+    users: { admin: userIds.admin, manager: userIds.manager, sales: userIds.sales, stores: userIds.stores, mechanic: userIds.mechanic },
+    mechanicIds, repIds, customerIds, supplierIds, partIds, jobIds, step, log,
+  };
+  await seedDemoHistory(refs);
+  log("Creating jobs...");
   for (const j of JOBS) {
     const customerId = customerIds.get(j.customer);
     if (!customerId) continue;
@@ -564,6 +575,9 @@ async function main() {
     const jobId = jobIds.get("sale");
     if (jobId) await createPickSlipForJob(ctx, jobId);
   });
+
+  // --- Every other module (2026-11-30): history, commissions, failure reports, testing, Tech Training, PEX, kits... ---
+  await seedDemoExtras(refs);
 
   // --- Summary ---------------------------------------------------------------------------------
   const counts = {
