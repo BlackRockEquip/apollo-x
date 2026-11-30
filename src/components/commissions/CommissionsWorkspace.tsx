@@ -2,7 +2,7 @@
 
 import "./commissions.css";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { FileDown, Loader2, Pencil, Plus, Trash2, Wallet, X } from "lucide-react";
+import { FileDown, Loader2, Pencil, Plus, Trash2, UserPlus, Wallet, X } from "lucide-react";
 import { MONTH_STATUS_LABELS, type MonthResult } from "@/lib/commissions/calc";
 import { LineDialog } from "./LineDialog";
 import { printRepStatement } from "./printStatement";
@@ -28,6 +28,7 @@ export function CommissionsWorkspace() {
   const [editing, setEditing] = useState<LineView | "new" | null>(null);
   const [paying, setPaying] = useState<{ rep: RepView; month: string; owed: number } | null>(null);
   const [exporting, setExporting] = useState<{ repId: string; month: string } | null>(null);
+  const [addingRep, setAddingRep] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -84,13 +85,14 @@ export function CommissionsWorkspace() {
             <button type="button" role="tab" aria-selected={tab === "payouts"} onClick={() => setTab("payouts")}>Payouts{overdueCount > 0 && <span className="cm-badge">{overdueCount}</span>}</button>
             <button type="button" role="tab" aria-selected={tab === "reps"} onClick={() => setTab("reps")}>Rep settings</button>
           </div>
-          {data.reps.length === 0 && <div className="cm-banner">No sales representatives yet. Add them under Settings &gt; Users &gt; User Setup, then set each one&rsquo;s rate and target on the Rep settings tab.</div>}
-          {tab === "tracker" && rep && <TrackerTab data={data} rep={rep} year={year} month={activeMonth} onRep={(id) => { setRepId(id); setMonth(""); }} onMonth={setMonth} onEdit={(line) => setEditing(line)} onPay={(m, owed) => setPaying({ rep, month: m, owed })} onExport={() => setExporting({ repId: rep.id, month: activeMonth })} onChanged={load} />}
+          {data.reps.length === 0 && <div className="cm-banner cm-row" style={{ justifyContent: "space-between" }}><span>No sales representatives yet. Add the first one with their commission rate and monthly target.</span>{data.canEdit && <button type="button" className="gold-button" onClick={() => setAddingRep(true)}><UserPlus size={14} /> Add sales rep</button>}</div>}
+          {tab === "tracker" && rep && <TrackerTab data={data} rep={rep} year={year} month={activeMonth} onRep={(id) => { setRepId(id); setMonth(""); }} onMonth={setMonth} onEdit={(line) => setEditing(line)} onPay={(m, owed) => setPaying({ rep, month: m, owed })} onExport={() => setExporting({ repId: rep.id, month: activeMonth })} onAddRep={() => setAddingRep(true)} onChanged={load} />}
           {tab === "payouts" && <PayoutsTab data={data} year={year} onPay={(r, m, owed) => setPaying({ rep: r, month: m, owed })} onExport={(id) => setExporting({ repId: id || repId, month: "" })} onChanged={load} />}
-          {tab === "reps" && <RepSettingsTab data={data} onChanged={load} />}
+          {tab === "reps" && <RepSettingsTab data={data} onAddRep={() => setAddingRep(true)} onChanged={load} />}
         </>
       )}
       {editing && data && <LineDialog reps={data.reps} line={editing === "new" ? null : editing} defaultRepId={repId} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); void load(); }} />}
+      {addingRep && <AddRepDialog onClose={() => setAddingRep(false)} onSaved={(id) => { setAddingRep(false); setRepId(id); setMonth(""); void load(); }} />}
       {exporting && data && <ExportDialog data={data} year={year} initialRepId={exporting.repId} initialMonth={exporting.month} onClose={() => setExporting(null)} />}
       {paying && <PayoutDialog rep={paying.rep} month={paying.month} owed={paying.owed} today={data?.today ?? ""} onClose={() => setPaying(null)} onSaved={() => { setPaying(null); void load(); }} />}
     </div>
@@ -104,9 +106,9 @@ function StatusPill({ result }: { result: Pick<MonthResult, "status" | "dueOn" |
   return <span className={`cm-pill cm-pill-${result.status}`}>{text}</span>;
 }
 
-function TrackerTab({ data, rep, year, month, onRep, onMonth, onEdit, onPay, onExport, onChanged }: {
+function TrackerTab({ data, rep, year, month, onRep, onMonth, onEdit, onPay, onExport, onAddRep, onChanged }: {
   data: Overview; rep: RepView; year: number; month: string; onRep: (id: string) => void; onMonth: (m: string) => void;
-  onEdit: (line: LineView) => void; onPay: (month: string, owed: number) => void; onExport: () => void; onChanged: () => Promise<void>;
+  onEdit: (line: LineView) => void; onPay: (month: string, owed: number) => void; onExport: () => void; onAddRep: () => void; onChanged: () => Promise<void>;
 }) {
   const months = yearMonths(year);
   const inYear = months.map((m) => rep.months[m]).filter((r): r is MonthResult => Boolean(r));
@@ -137,6 +139,7 @@ function TrackerTab({ data, rep, year, month, onRep, onMonth, onEdit, onPay, onE
               <i>{initials(r.name)}</i><span><b>{r.name}{!r.active && " (inactive)"}</b><small>{repRule(r.setting)}</small></span>
             </button>
           ))}
+          {data.canEdit && <button type="button" className="cm-rep cm-rep-add" onClick={onAddRep}><i><UserPlus size={15} /></i><span><b>Add sales rep</b><small>Name, rate and target</small></span></button>}
         </div>
         <button type="button" className="quiet-button" onClick={onExport}><FileDown size={14} /> Export statement</button>
       </div>
@@ -395,10 +398,10 @@ function ExportDialog({ data, year, initialRepId, initialMonth, onClose }: { dat
   );
 }
 
-function RepSettingsTab({ data, onChanged }: { data: Overview; onChanged: () => Promise<void> }) {
+function RepSettingsTab({ data, onAddRep, onChanged }: { data: Overview; onAddRep: () => void; onChanged: () => Promise<void> }) {
   return (
     <section className="cm-card">
-      <header><h2>Commission rate and monthly target per rep</h2></header>
+      <header><h2>Commission rate and monthly target per rep</h2>{data.canEdit && <button type="button" className="gold-button" onClick={onAddRep}><UserPlus size={14} /> Add sales rep</button>}</header>
       {data.reps.length === 0 ? <div className="cm-empty">No sales representatives yet.</div> : (
         <div className="data-table-wrap">
           <table className="data-table cm-table">
@@ -407,7 +410,7 @@ function RepSettingsTab({ data, onChanged }: { data: Overview; onChanged: () => 
           </table>
         </div>
       )}
-      <div className="cm-note">The target is the profit a rep&rsquo;s jobs must cover each month before commission starts (their cost to company). Leave it at 0 for commission on every job. Sales reps themselves are added and switched off under Settings &gt; Users &gt; User Setup.</div>
+      <div className="cm-note">The target is the profit a rep&rsquo;s jobs must cover each month before commission starts (their cost to company). Leave it at 0 for commission on every job. Reps added here also appear in the Sales representative box on jobs; to switch a rep off, use Settings &gt; Users &gt; User Setup.</div>
     </section>
   );
 }
@@ -433,6 +436,48 @@ function RepSettingRow({ rep, canEdit, onChanged }: { rep: RepView; canEdit: boo
       <td><div className="cm-money" style={{ maxWidth: 200 }}><span>R</span><input aria-label={`${rep.name} monthly target`} inputMode="decimal" value={target} disabled={!canEdit} onChange={(e) => { setTarget(e.target.value); setState(""); }} placeholder="0 = no target" /></div></td>
       <td>{canEdit && <span className="cm-row"><button type="button" className="quiet-button" disabled={!valid || state === "saving"} onClick={() => void save()}>{state === "saving" ? "Saving…" : "Save"}</button>{state === "saved" && <span className="cm-sub cm-good">Saved</span>}{error && <span className="cm-sub cm-bad">{error}</span>}</span>}</td>
     </tr>
+  );
+}
+
+// 2026-11-30: add a sales rep without leaving Commissions. Goes into the company's Sales representative list (also used on jobs) with
+// the commission rate and monthly target saved at the same time.
+function AddRepDialog({ onClose, onSaved }: { onClose: () => void; onSaved: (repId: string) => void }) {
+  const [name, setName] = useState("");
+  const [rate, setRate] = useState("15");
+  const [target, setTarget] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const rateNumber = Number(rate);
+  const valid = name.trim().length >= 2 && rate.trim() !== "" && rateNumber >= 0 && rateNumber <= 100;
+
+  async function save() {
+    setSaving(true); setError("");
+    try {
+      const created = await commissionsApi<{ id: string }>("/api/v1/commissions/reps", { method: "POST", body: { name: name.trim(), ratePercent: rateNumber, monthlyTarget: parseMoney(target) } });
+      onSaved(created.id);
+    } catch (e) { setError(e instanceof Error ? e.message : "Could not add the rep."); setSaving(false); }
+  }
+
+  return (
+    <div className="drawer-backdrop" role="dialog" aria-modal="true" aria-label="Add sales rep">
+      <div className="form-drawer compact-dialog" style={{ maxWidth: 460 }}>
+        <form className="cm-dialog" onSubmit={(e) => { e.preventDefault(); if (valid && !saving) void save(); }}>
+          <div className="cm-row"><h2>Add sales rep</h2><button type="button" className="cm-icon" aria-label="Close" onClick={onClose}><X size={15} /></button></div>
+          <p className="cm-sub" style={{ margin: 0 }}>The rep is added to your Sales representative list, so they can also be picked on jobs.</p>
+          {error && <div className="inline-error" style={{ borderRadius: 7 }}>{error}</div>}
+          <label className="cm-field"><span>Name *</span><input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Vernon" maxLength={120} /></label>
+          <div className="cm-grid2">
+            <label className="cm-field"><span>Commission rate *</span><div className="cm-money" style={{ paddingLeft: 0, paddingRight: 9 }}><input inputMode="decimal" value={rate} onChange={(e) => setRate(e.target.value)} /><span>%</span></div></label>
+            <label className="cm-field"><span>Monthly target (cost to company)</span><div className="cm-money"><span>R</span><input inputMode="decimal" value={target} onChange={(e) => setTarget(e.target.value)} placeholder="0 = no target" /></div></label>
+          </div>
+          <span className="cm-sub">The target is the profit their jobs must cover each month before commission starts. Leave it empty for commission on every job.</span>
+          <div className="cm-foot">
+            <button type="button" className="quiet-button" onClick={onClose} disabled={saving}>Cancel</button>
+            <button type="submit" className="gold-button" disabled={!valid || saving}><UserPlus size={14} /> {saving ? "Adding…" : "Add rep"}</button>
+          </div>
+        </form>
+      </div>
+    </div>
   );
 }
 

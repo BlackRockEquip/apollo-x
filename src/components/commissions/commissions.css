@@ -11,6 +11,8 @@
 .cm-rep i { width: 32px; height: 32px; border-radius: 50%; background: #e3ecfa; color: var(--blue-700, #155fca); font-style: normal; font-weight: 700; display: grid; place-items: center; font-size: 12px; }
 .cm-rep b { display: block; font-size: 14px; }
 .cm-rep small { color: var(--ink-500, #6b7689); font-size: 11.5px; }
+.cm-rep-add { border-style: dashed; color: var(--blue-700, #155fca); }
+.cm-rep-add i { background: #f3f7fe; }
 
 .cm-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 14px; }
 .cm-kpi { background: #fff; border: 1px solid var(--ink-150, #e2e6ec); border-radius: 12px; padding: 12px 14px; }

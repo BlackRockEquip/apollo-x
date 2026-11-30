@@ -39,6 +39,14 @@ export const repSettingInput = z.object({
   monthlyTarget: positive,
 });
 
+// 2026-11-30: add a sales rep straight from the Commissions screen (same company list as Settings > Users > User Setup and the job
+// screen's Sales representative box), with their rate and target in one go.
+export const newRepInput = z.object({
+  name: z.string().trim().min(2, "Enter the rep's name").max(120),
+  ratePercent,
+  monthlyTarget: positive,
+});
+
 export const fuelInput = z.object({
   salesRepresentativeId: z.string().min(1),
   month,

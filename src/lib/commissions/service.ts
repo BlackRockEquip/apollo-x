@@ -5,7 +5,7 @@ import { recordAudit } from "@/lib/audit/service";
 import { CommissionError } from "@/lib/http/errors";
 import { prisma } from "@/lib/prisma";
 import { computeRepMonths, lineMonth, money, type CalcLine } from "@/lib/commissions/calc";
-import { commissionLineInput, fuelInput, payoutInput, repSettingInput } from "@/lib/commissions/validation";
+import { commissionLineInput, fuelInput, newRepInput, payoutInput, repSettingInput } from "@/lib/commissions/validation";
 
 // ---------------------------------------------------------------------------
 // Commissions (2026-11-25). Access: the COMMISSIONS module must be on for the company AND switched on for this user, which
@@ -217,6 +217,35 @@ export async function setCommissionRepSetting(ctx: RequestContext, salesRepresen
     afterData: { rep: rep.name, rate: input.ratePercent / 100, monthlyTarget: input.monthlyTarget },
   });
   return { salesRepresentativeId: rep.id, rate: num(saved.rate), monthlyTarget: num(saved.monthlyTarget) };
+}
+
+/**
+ * 2026-11-30, user request: "from the sales commission screen, allow a user to create a sales rep from there without going into the
+ * settings menu". Adds to the company's Sales representative list (the same list as Settings > Users > User Setup and the job
+ * screen) and saves the rate and target with it. A name already on the list (any case) is reused - switched back on if it was off -
+ * rather than duplicated; one that already has a commission rate is refused so its rate is never overwritten by accident.
+ */
+export async function createCommissionRep(ctx: RequestContext, raw: unknown) {
+  const companyId = requireWrite(ctx);
+  const input = newRepInput.parse(raw);
+  const existing = await prisma.salesRepresentative.findFirst({ where: { companyId, name: { equals: input.name, mode: "insensitive" } }, include: { commissionSetting: true } });
+  if (existing?.commissionSetting && existing.active) {
+    throw new CommissionError("REP_EXISTS", `${existing.name} is already a sales rep with a commission rate. Change it on the Rep settings tab.`, 409);
+  }
+  const setting = { rate: input.ratePercent / 100, monthlyTarget: input.monthlyTarget, updatedById: ctx.userId };
+  const rep = await prisma.$transaction(async (tx) => {
+    const row = existing
+      ? await tx.salesRepresentative.update({ where: { id: existing.id }, data: { active: true } })
+      : await tx.salesRepresentative.create({ data: { companyId, name: input.name, active: true } });
+    await tx.commissionRepSetting.upsert({ where: { salesRepresentativeId: row.id }, create: { companyId, salesRepresentativeId: row.id, ...setting }, update: setting });
+    return row;
+  });
+  await recordAudit(ctx, {
+    source: "API", module: "COMMISSIONS", entityType: "SalesRepresentative", entityId: rep.id,
+    action: existing ? "COMMISSION_REP_REUSED" : "SALES_REPRESENTATIVE_CREATED",
+    afterData: { name: rep.name, active: true, rate: setting.rate, monthlyTarget: input.monthlyTarget, via: "commissions screen" },
+  });
+  return { id: rep.id, name: rep.name, created: !existing };
 }
 
 /** The rep's own fuel used for a month. Cost tracking only; never part of the commission. Null or 0 clears it. */
