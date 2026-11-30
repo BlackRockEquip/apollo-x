@@ -5,10 +5,10 @@ import { JOB_FORM_KEYS, RELATION_PAYLOAD_KEYS, diffPayload, jobPayloadFromForm }
 import { buildJobTabs } from "@/components/job-screen/job-tabs";
 
 describe("warranty is a tickbox on a job, not a job type", () => {
-  it("only Standard repair, Partial repair and Field service can be warranty", () => {
-    expect([...WARRANTY_ELIGIBLE_TYPES]).toEqual(["STANDARD_REPAIR", "PARTIAL_REPAIR", "FIELD_SERVICE"]);
-    for (const type of ["STANDARD_REPAIR", "PARTIAL_REPAIR", "FIELD_SERVICE"]) expect(canBeWarranty(type)).toBe(true);
-    for (const type of ["PEX_SUPPLY", "PEX_RETURN", "OUTRIGHT_SALE", "WARRANTY", "", null, undefined]) expect(canBeWarranty(type)).toBe(false);
+  it("Standard repair, Partial repair, Field service and the two PEX types can be warranty", () => {
+    expect([...WARRANTY_ELIGIBLE_TYPES]).toEqual(["STANDARD_REPAIR", "PARTIAL_REPAIR", "FIELD_SERVICE", "PEX_SUPPLY", "PEX_RETURN"]);
+    for (const type of ["STANDARD_REPAIR", "PARTIAL_REPAIR", "FIELD_SERVICE", "PEX_SUPPLY", "PEX_RETURN"]) expect(canBeWarranty(type)).toBe(true);
+    for (const type of ["OUTRIGHT_SALE", "WARRANTY", "", null, undefined]) expect(canBeWarranty(type)).toBe(false);
   });
 
   it("keeps the tickbox for a type that can be warranty, in the workshop and in the field", () => {
@@ -18,9 +18,13 @@ describe("warranty is a tickbox on a job, not a job type", () => {
     expect(normalizeWarranty("FIELD_SERVICE", undefined)).toEqual({ type: "FIELD_SERVICE", isWarranty: false });
   });
 
+  it("keeps the tickbox on a PEX supply or PEX return job", () => {
+    expect(normalizeWarranty("PEX_SUPPLY", true)).toEqual({ type: "PEX_SUPPLY", isWarranty: true });
+    expect(normalizeWarranty("PEX_RETURN", true)).toEqual({ type: "PEX_RETURN", isWarranty: true });
+    expect(normalizeWarranty("PEX_SUPPLY", undefined)).toEqual({ type: "PEX_SUPPLY", isWarranty: false });
+  });
+
   it("forces the tickbox off for a type that cannot be warranty", () => {
-    expect(normalizeWarranty("PEX_SUPPLY", true)).toEqual({ type: "PEX_SUPPLY", isWarranty: false });
-    expect(normalizeWarranty("PEX_RETURN", true)).toEqual({ type: "PEX_RETURN", isWarranty: false });
     expect(normalizeWarranty("OUTRIGHT_SALE", true)).toEqual({ type: "OUTRIGHT_SALE", isWarranty: false });
   });
 
@@ -42,6 +46,7 @@ describe("the warranty pill beside a job's status", () => {
   it("shows nothing for a job that is not warranty", () => {
     expect(jobWarrantyStatus({ type: "STANDARD_REPAIR", isWarranty: false, warranty: { status: "PENDING" } })).toBeNull();
     expect(jobWarrantyStatus({ type: "PEX_SUPPLY", isWarranty: false })).toBeNull();
+    expect(jobWarrantyStatus({ type: "PEX_RETURN", isWarranty: true })).toBe("PENDING");
     expect(jobWarrantyStatus(null)).toBeNull();
   });
 

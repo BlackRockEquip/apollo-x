@@ -4,8 +4,11 @@
 //
 // Pure helpers (no database, no React) so the rules are tested on their own and shared by the server and the job screen.
 
-/** Job types that can be a warranty job. PEX supply / PEX return / Outright sale have no warranty claim, so they never show the tickbox. */
-export const WARRANTY_ELIGIBLE_TYPES = ["STANDARD_REPAIR", "PARTIAL_REPAIR", "FIELD_SERVICE"] as const;
+/**
+ * Job types that can be a warranty job. 2026-11-30, user request: "warranty jobs can also be PEX supply and return jobs", so the two PEX
+ * types join the repair and field types. Outright sale has no warranty claim, so it never shows the tickbox.
+ */
+export const WARRANTY_ELIGIBLE_TYPES = ["STANDARD_REPAIR", "PARTIAL_REPAIR", "FIELD_SERVICE", "PEX_SUPPLY", "PEX_RETURN"] as const;
 
 export function canBeWarranty(type: string | null | undefined): boolean {
   return (WARRANTY_ELIGIBLE_TYPES as readonly string[]).includes(String(type ?? ""));

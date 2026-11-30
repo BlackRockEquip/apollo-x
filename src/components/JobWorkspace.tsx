@@ -4520,7 +4520,7 @@ export function JobWorkspace({ mode, jobId }: { mode: "create" | "detail"; jobId
   );
 
   // 2026-11-11, user request: warranty is an add-on to a job type, not a job type. The tickbox shows for the job types that can be warranty
-  // (Standard repair, Partial repair, Field service); ticking it adds the Warranty tab and pill. Used on the new job form and the job screen.
+  // (Standard repair, Partial repair, Field service and, since 2026-11-30, PEX supply and PEX return); ticking it adds the Warranty tab and pill. Used on the new job form and the job screen.
   const warrantyTickbox = canBeWarranty(form.type) ? (
     <label className="inline-check" style={{ gap: 8 }}>
       <input type="checkbox" style={{ flex: "none", width: 16, height: 16, minWidth: 16, padding: 0, margin: 0 }} checked={form.isWarranty === "true"} onChange={(e) => updateField("isWarranty", e.target.checked ? "true" : "")} />
