@@ -81,8 +81,9 @@ describe("who gets Testing Reports", () => {
     expect(DEFAULT_TENANT_PERMISSIONS.TESTING_TECHNICIAN.has("TESTING_MANAGE")).toBe(false);
   });
 
-  it("gives a Testing Technician Testing Reports and nothing else", () => {
-    expect(Array.from(DEFAULT_TENANT_PERMISSIONS.TESTING_TECHNICIAN).sort()).toEqual(["TESTING_EDIT", "TESTING_VIEW"]);
+  it("gives a Testing Technician Testing Reports and nothing else, besides taking their training courses", () => {
+    // TRAINING_VIEW is given to every user type (Tech Training, 2026-11-28): it only lets a person take their own courses.
+    expect(Array.from(DEFAULT_TENANT_PERMISSIONS.TESTING_TECHNICIAN).sort()).toEqual(["TESTING_EDIT", "TESTING_VIEW", "TRAINING_VIEW"]);
   });
 
   it("offers the Testing Technician user type to Workshop companies", () => {

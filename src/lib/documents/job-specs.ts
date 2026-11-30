@@ -1,5 +1,6 @@
 import type { DocBlock, DocSpec } from "@/lib/documents/pdf";
 import { itemTag, withItemTag } from "@/lib/jobs/item-model";
+import { jobIsWarranty } from "@/lib/jobs/warranty";
 
 // Builds the DocSpec (what the saved PDF contains) for each job document from
 // the same data the print views use — see the print functions in
@@ -125,7 +126,16 @@ export type JobCardLayout = {
   findingsHeading: string | null;
   findingsHint: string;
   extra: { title: string; rows: [string, string][] } | null;
+  /** The Warranty and PEX blocks on their own (Job History lists them separately; the card's `extra` joins them when a job is both). */
+  blocks: Array<{ title: string; rows: [string, string][] }>;
 };
+
+// 2026-11-30, user request ("print job card fix"): warranty is a tickbox on the job, no longer a job type, so the card and the history
+// follow the tickbox (the form's, else the saved job's), and still the old Warranty type until a job has been migrated.
+function warrantyJob(job: JobDocJob, form: JobDocForm): boolean {
+  const saved = (job as unknown as Rec).isWarranty === true;
+  return jobIsWarranty({ type: job.type, isWarranty: form.isWarranty !== undefined ? form.isWarranty === "true" : saved });
+}
 
 const jobRefText = (ref: unknown) => {
   const r = (ref ?? null) as Rec | null;
@@ -143,24 +153,28 @@ export function jobCardLayout(job: JobDocJob, form: JobDocForm, labels: JobDocLa
     findingsHeading: "Mechanic notes",
     findingsHint: "Findings on strip-down",
     extra: null,
+    blocks: [],
   };
   if (job.type === "PARTIAL_REPAIR") layout.descriptionHeading = "Agreed scope of repair";
   if (job.type === "OUTRIGHT_SALE") layout.findingsHeading = null;
-  if (job.type === "WARRANTY") {
+  if (warrantyJob(job, form)) {
     const status = words(form.warrantyStatus || "PENDING").toLowerCase();
     const label = status.charAt(0).toUpperCase() + status.slice(1);
     layout.extraTags.push(`Warranty: ${label}`);
     layout.findingsHeading = "Cause of failure / findings";
-    layout.extra = { title: "Warranty", rows: [["Warranty status", label], ["Warranty notes", form.warrantyNotes || "—"]] };
+    layout.blocks.push({ title: "Warranty", rows: [["Warranty status", label], ["Warranty notes", form.warrantyNotes || "—"]] });
   }
   if (job.type === "PEX_SUPPLY" && pexSupply) {
     if (labels.pexStatus) layout.extraTags.push(`PEX: ${labels.pexStatus}`);
-    layout.extra = { title: "PEX", rows: [["Return job", jobRefText(pexSupply.returnJob) || "Not linked yet"], ["Supply date", dateText(str(pexSupply.supplyDate) || null)]] };
+    layout.blocks.push({ title: "PEX", rows: [["Return job", jobRefText(pexSupply.returnJob) || "Not linked yet"], ["Supply date", dateText(str(pexSupply.supplyDate) || null)]] });
   }
   if (job.type === "PEX_RETURN" && pexReturn) {
     if (labels.pexStatus) layout.extraTags.push(`PEX: ${labels.pexStatus}`);
-    layout.extra = { title: "PEX", rows: [["Supply job", jobRefText(pexReturn.supplyJob) || "—"], ["Core received", "[   ]   Date: ________"]] };
+    layout.blocks.push({ title: "PEX", rows: [["Supply job", jobRefText(pexReturn.supplyJob) || "—"], ["Core received", "[   ]   Date: ________"]] });
   }
+  // The card prints one block: the Warranty block, the PEX block, or both joined when a PEX job is also warranty.
+  if (layout.blocks.length === 1) layout.extra = layout.blocks[0];
+  else if (layout.blocks.length > 1) layout.extra = { title: layout.blocks.map((block) => block.title).join(" and "), rows: layout.blocks.flatMap((block) => block.rows) };
   // A job sent straight to PEX Inventory (no supply/return chain) carries a plain "Pex" tag.
   if (job.type !== "PEX_RETURN" && pexReturn && !pexReturn.supplyJob && str(pexReturn.status) !== "SCRAPPED") layout.extraTags.push("Pex");
   return layout;
@@ -239,11 +253,12 @@ export function jobHistoryLayout(job: JobDocJob, form: JobDocForm, labels: JobDo
   if (job.type === "FIELD_SERVICE") {
     extras.push({ title: "Field service", rows: [["Site", form.fieldSite], ["Technician", form.fieldTechnician], ["Vehicle", form.fieldVehicle], ["Hours", form.fieldHours], ["Kms travelled", form.kmsTravelled], ["Report", form.fieldReport]] });
   }
-  if (job.type === "WARRANTY") {
+  if (warrantyJob(job, form)) {
     extras.push({ title: "Warranty", rows: [["Warranty status", words(form.warrantyStatus)], ["Historical source status", words(form.warrantyHistorical)], ["Warranty notes", form.warrantyNotes]] });
   }
   // The job card's PEX block carries a write-in "Core received" line; the record only needs the linked job.
-  if (card.extra && card.extra.title === "PEX") extras.push({ title: "PEX", rows: card.extra.rows.filter(([label]) => label !== "Core received") });
+  const pexBlock = card.blocks.find((block) => block.title === "PEX");
+  if (pexBlock) extras.push({ title: "PEX", rows: pexBlock.rows.filter(([label]) => label !== "Core received") });
   return {
     tags: [card.typeTag, labels.status ? `Status: ${labels.status}` : "", ...card.extraTags].filter(Boolean),
     descriptionHeading: card.descriptionHeading,

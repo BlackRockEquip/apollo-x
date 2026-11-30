@@ -382,6 +382,8 @@ async function createAndAttachReturnJobTx(
       customerId: supplyJob.customerId,
       customerReference: supplyJob.customerReference,
       customerPo: supplyJob.customerPo,
+      // 2026-11-30: a warranty PEX supply job gives a warranty return job (the claim record is created below).
+      isWarranty: supplyJob.isWarranty,
       machineMake: supplyJob.machineMake,
       machineModel: supplyJob.machineModel,
       machineSerial: supplyJob.machineSerial,
@@ -395,6 +397,9 @@ async function createAndAttachReturnJobTx(
       updatedById: ctx.userId,
     },
   });
+  if (supplyJob.isWarranty) {
+    await tx.jobWarranty.upsert({ where: { jobId: returnJob.id }, create: { companyId, jobId: returnJob.id, status: "PENDING", updatedById: ctx.userId }, update: {} });
+  }
   if (returnJob.component) {
     await tx.jobComponent.create({
       data: {
