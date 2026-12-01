@@ -53,7 +53,7 @@ import {
   type JobsListQuery,
 } from "@/lib/jobs/validation";
 import { MAX_ITEMS_PER_JOB, deliveryNoteItemCount, deliveryNoteNumber, itemEffectiveType, itemTag, jobFieldsFromFirstItem, jobTypeAllowsItems, readDeliveryNoteLines, summarizeFlowItems } from "@/lib/jobs/item-model";
-import { createPexRecordForSupplyJob, syncPexRedeployment, syncPexStatusFromJobStatus, syncPexAwaitCoreFromDeliveryDate, syncPexUnitDescription } from "@/lib/pex/service";
+import { createPexRecordForSupplyJob, syncPexRedeployment, syncPexReturnFromPreviousJob, syncPexStatusFromJobStatus, syncPexAwaitCoreFromDeliveryDate, syncPexUnitDescription } from "@/lib/pex/service";
 import { reserveStockTx, releaseReservationTx, issueStockForJobPartLineTx, relinkJobPartLineToActivePartTx, returnStockForJobPartLineTx, reconcileJobPartLineReservationTx, reserveJobPartLineStockTx } from "@/lib/inventory/service";
 import { partLineQuantities } from "@/lib/jobs/part-line-quantities";
 import { jobIsWarranty, normalizeWarranty } from "@/lib/jobs/warranty";
@@ -365,7 +365,9 @@ async function getJobScoped(companyId: string, id: string) {
       // Full replace (2026-09-09) of the old PexStockUnit/PexSupplyLink
       // includes above — see schema.prisma's PexRecord comment. A job is
       // linked on at most one of these three legs at a time.
-      pexAsSupply: {
+      // 2026-12-01: every PEX record of this supply job, oldest first (one per return job; a second return job gets its own record).
+      pexSupplyRecords: {
+        orderBy: { createdAt: "asc" },
         include: { returnJob: { select: { id: true, jobNumber: true, draftNumber: true, status: true } } },
       },
       pexAsReturn: {
@@ -918,6 +920,8 @@ export async function createJob(ctx: RequestContext, raw: unknown, options?: { l
     // Unconditional for every job type, matching ModApp's own
     // syncPexConsumption call (see syncPexRedeployment's own doc comment).
     await syncPexRedeployment(tx, ctx, companyId, created);
+    // 2026-12-01: a PEX return job whose Previous job number is a PEX supply job's number is linked to it.
+    await syncPexReturnFromPreviousJob(tx, ctx, companyId, created);
     return created;
   });
   await recordAudit(ctx, { source: "UI", module: "JOBS_WIP", entityType: "Job", entityId: job.id, action: "CREATE", afterData: { id: job.id, jobNumber: job.jobNumber } });
@@ -956,7 +960,8 @@ export async function getJobById(ctx: RequestContext, id: string) {
   // 2026-10-27, user request (Mechanic view): a mechanic sees only the photos on a job, never the Attachments (documents, saved
   // job documents, supplier quotes ...). Removed from the payload itself, not just hidden by the page.
   const attachments = ctx.tenantRole === "USER" ? job.attachments.filter((file) => file.isPhoto) : job.attachments;
-  return { ...job, attachments, customer, emailConfigured, previousPexJob };
+  // The screen still reads `pexAsSupply` (the first record); `pexSupplyRecords` carries them all.
+  return { ...job, attachments, customer, emailConfigured, previousPexJob, pexAsSupply: job.pexSupplyRecords[0] ?? null };
 }
 
 // 2026-11-05, user request (saving on the job screen is slow): a job save only needs these few fields of the job, not the customer,
@@ -1093,6 +1098,8 @@ export async function updateJob(ctx: RequestContext, id: string, raw: unknown) {
     }
     // Every job type (matching ModApp's own syncPexConsumption call), whenever "Previous job number" is part of the save.
     if (input.previousJobNumber !== undefined) await syncPexRedeployment(tx, ctx, companyId, job);
+    // 2026-12-01: same Previous job number (or a change to PEX return type) links a PEX return job to its supply job.
+    if (input.previousJobNumber !== undefined || input.type !== undefined) await syncPexReturnFromPreviousJob(tx, ctx, companyId, job);
     // Also unconditional — deliveryDate is a plain form field with no
     // status transition of its own, so it needs its own sync call rather
     // than piggybacking on the status-change branch below (see

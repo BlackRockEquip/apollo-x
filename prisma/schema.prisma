@@ -1865,7 +1865,8 @@ model Job {
   // being the return job, or by redeploying a "Ready to Go" unit through
   // its own "Previous job number" field — see syncPexRedeployment in
   // src/lib/pex/service.ts).
-  pexAsSupply         PexRecord?              @relation("PexSupplyJob")
+  // 2026-12-01: a PEX supply job can have more than one PEX return job (each return job is its own PexRecord that shares the supply job).
+  pexSupplyRecords    PexRecord[]             @relation("PexSupplyJob")
   pexAsReturn         PexRecord?              @relation("PexReturnJob")
   pexConsumedBy       PexRecord?              @relation("PexConsumedByJob")
 
@@ -2073,7 +2074,7 @@ model PexRecord {
   companyId       String
   customerId      String?
   unitDescription String?
-  supplyJobId     String?   @unique
+  supplyJobId     String?
   returnJobId     String?   @unique
   status          PexStatus @default(TO_BE_DELIVERED)
   supplyDate      DateTime?
@@ -2097,6 +2098,7 @@ model PexRecord {
   @@unique([id, companyId])
   @@index([companyId, status])
   @@index([companyId, customerId])
+  @@index([supplyJobId])
 }
 
 model JobKit {

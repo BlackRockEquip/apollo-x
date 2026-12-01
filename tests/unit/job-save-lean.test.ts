@@ -9,7 +9,7 @@ const h = vi.hoisted(() => ({
   compUpdate: vi.fn<(args: unknown) => Promise<unknown>>(),
   compCreate: vi.fn<(args: unknown) => Promise<unknown>>(),
   activityCreate: vi.fn<(args: unknown) => Promise<unknown>>(),
-  pexCreate: vi.fn(), pexRedeploy: vi.fn(), pexDelivery: vi.fn(), pexUnit: vi.fn(), pexStatus: vi.fn(),
+  pexCreate: vi.fn(), pexRedeploy: vi.fn(), pexDelivery: vi.fn(), pexUnit: vi.fn(), pexStatus: vi.fn(), pexReturnLink: vi.fn(),
 }));
 
 vi.mock("@prisma/client", () => ({ Prisma: { sql: (...a: unknown[]) => a, join: (...a: unknown[]) => a } }));
@@ -26,6 +26,7 @@ vi.mock("@/lib/inventory/service", () => ({}));
 vi.mock("@/lib/pex/service", () => ({
   createPexRecordForSupplyJob: h.pexCreate, syncPexRedeployment: h.pexRedeploy, syncPexAwaitCoreFromDeliveryDate: h.pexDelivery,
   syncPexUnitDescription: h.pexUnit, syncPexStatusFromJobStatus: h.pexStatus,
+  syncPexReturnFromPreviousJob: h.pexReturnLink,
 }));
 
 import { updateJob } from "@/lib/jobs/service";
@@ -58,7 +59,7 @@ describe("updateJob does only the work a save needs", () => {
     expect(h.compFind).not.toHaveBeenCalled();
     expect(h.compUpdate).not.toHaveBeenCalled();
     expect(h.compCreate).not.toHaveBeenCalled();
-    for (const fn of [h.pexCreate, h.pexRedeploy, h.pexDelivery, h.pexUnit]) expect(fn).not.toHaveBeenCalled();
+    for (const fn of [h.pexCreate, h.pexRedeploy, h.pexDelivery, h.pexUnit, h.pexReturnLink]) expect(fn).not.toHaveBeenCalled();
     expect(JSON.stringify(h.activityCreate.mock.calls[0][0])).toContain('"updatedFields":["notes"]');
   });
 
@@ -67,11 +68,13 @@ describe("updateJob does only the work a save needs", () => {
     expect(h.pexCreate).toHaveBeenCalledTimes(1);
     expect(h.pexDelivery).toHaveBeenCalledTimes(1);
     expect(h.pexRedeploy).not.toHaveBeenCalled();
+    expect(h.pexReturnLink).not.toHaveBeenCalled();
     expect(h.pexUnit).not.toHaveBeenCalled();
 
     Object.values(h).forEach((fn) => fn.mockClear());
     await updateJob(ctx(), "j1", { previousJobNumber: "BRE50" });
     expect(h.pexRedeploy).toHaveBeenCalledTimes(1);
+    expect(h.pexReturnLink).toHaveBeenCalledTimes(1);
     expect(h.pexDelivery).not.toHaveBeenCalled();
 
     Object.values(h).forEach((fn) => fn.mockClear());

@@ -2912,3 +2912,7 @@ button.sfv-name { cursor: pointer; }
   .jw-create-cols { grid-template-columns: minmax(0, 1fr); }
   .jw-create-rail { position: static; }
 }
+
+/* 2026-12-01: a PEX supply job can list more than one PEX return job. */
+.pex-chain-returns { display: grid; gap: 6px; }
+.pex-chain-return { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }

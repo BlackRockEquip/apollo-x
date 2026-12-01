@@ -166,7 +166,10 @@ export function jobCardLayout(job: JobDocJob, form: JobDocForm, labels: JobDocLa
   }
   if (job.type === "PEX_SUPPLY" && pexSupply) {
     if (labels.pexStatus) layout.extraTags.push(`PEX: ${labels.pexStatus}`);
-    layout.blocks.push({ title: "PEX", rows: [["Return job", jobRefText(pexSupply.returnJob) || "Not linked yet"], ["Supply date", dateText(str(pexSupply.supplyDate) || null)]] });
+    // 2026-12-01: a supply job can have more than one return job; the card lists them all.
+    const returns = ((record.pexSupplyRecords ?? []) as Rec[]).map((entry) => jobRefText(entry.returnJob)).filter(Boolean);
+    const returnText = returns.length > 0 ? returns.join(", ") : jobRefText(pexSupply.returnJob);
+    layout.blocks.push({ title: "PEX", rows: [[returns.length > 1 ? "Return jobs" : "Return job", returnText || "Not linked yet"], ["Supply date", dateText(str(pexSupply.supplyDate) || null)]] });
   }
   if (job.type === "PEX_RETURN" && pexReturn) {
     if (labels.pexStatus) layout.extraTags.push(`PEX: ${labels.pexStatus}`);

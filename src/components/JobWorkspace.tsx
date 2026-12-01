@@ -238,6 +238,8 @@ type JobDetail = Row & {
   // Only the item of each specification report, so the item list and tabs can show how many reports each item has.
   dimensionReports?: Array<{ id: string; itemId: string | null }>;
   pexAsSupply?: PexRecordSummary | null;
+  // 2026-12-01: every PEX record of a supply job (one per return job).
+  pexSupplyRecords?: PexRecordSummary[];
   pexAsReturn?: PexRecordSummary | null;
   pexConsumedBy?: PexRecordSummary | null;
   // Resolved server-side from this (supply) job's "Previous job number" — see getJobById.
@@ -1356,7 +1358,8 @@ export function JobWorkspace({ mode, jobId }: { mode: "create" | "detail"; jobId
   // yet — searches unlinked, active PEX_RETURN jobs (mirrors ModApp's
   // LinkPexReturnJobForm combobox, adapted to Apollo's own job vocabulary).
   useEffect(() => {
-    if (job?.type !== "PEX_SUPPLY" || job.pexAsSupply?.returnJob) { setPexReturnJobOptions([]); return; }
+    // 2026-12-01: also while "Link another PEX return" is open on a supply job that already has a return job.
+    if (job?.type !== "PEX_SUPPLY" || (job.pexAsSupply?.returnJob && !pexLinkOpen)) { setPexReturnJobOptions([]); return; }
     const q = pexReturnJobQuery.trim();
     const timer = setTimeout(async () => {
       const r = await fetch(`/api/v1/pex-tracking/unlinked-return-jobs?q=${encodeURIComponent(q)}`, { cache: "no-store" });
@@ -1364,7 +1367,7 @@ export function JobWorkspace({ mode, jobId }: { mode: "create" | "detail"; jobId
       setPexReturnJobOptions((b.items || []) as PexJobRef[]);
     }, 200);
     return () => clearTimeout(timer);
-  }, [job?.type, job?.pexAsSupply?.returnJob, pexReturnJobQuery]);
+  }, [job?.type, job?.pexAsSupply?.returnJob, pexLinkOpen, pexReturnJobQuery]);
 
   const title = useMemo(() => job?.jobNumber || job?.draftNumber || "New job", [job]);
 
@@ -5599,6 +5602,8 @@ export function JobWorkspace({ mode, jobId }: { mode: "create" | "detail"; jobId
   );
   // 2026-11-11: the Warranty tab and pill follow the tickbox as it is clicked, not only once the saved job comes back.
   const warrantyOn = !!job && jobIsWarranty({ type: form.type || job.type, isWarranty: form.isWarranty === "true" });
+  // 2026-12-01: the PEX return jobs linked to this supply job (one or more).
+  const pexReturnRecords = ((job?.pexSupplyRecords ?? []) as PexRecordSummary[]).filter((record) => !!record.returnJob);
   const jobTabs = buildJobTabs({
     showParts: showPartsBlock,
     showPickSlips: showPickSlipsTab,
@@ -6706,29 +6711,31 @@ export function JobWorkspace({ mode, jobId }: { mode: "create" | "detail"; jobId
                 <div className="pex-chain-arrow" aria-hidden="true">→</div>
                 <div className="pex-chain-tile current"><span>Current supply job</span><strong className="pex-chain-number">{text(job.jobNumber || job.draftNumber)}</strong></div>
                 <div className="pex-chain-arrow" aria-hidden="true">→</div>
-                <div className={`pex-chain-tile${job.pexAsSupply.returnJob ? "" : " empty"}`}><span>New PEX return</span>
-                  {job.pexAsSupply.returnJob?.id
-                    ? <Link href={`/jobs/${job.pexAsSupply.returnJob.id}`} className="pex-chain-number">{text(job.pexAsSupply.returnJob.jobNumber || job.pexAsSupply.returnJob.draftNumber)}</Link>
+                <div className={`pex-chain-tile${pexReturnRecords.length > 0 ? "" : " empty"}`}><span>{pexReturnRecords.length > 1 ? "New PEX returns" : "New PEX return"}</span>
+                  {pexReturnRecords.length > 0
+                    ? <div className="pex-chain-returns">{pexReturnRecords.map((record) => <span key={record.id} className="pex-chain-return">
+                        <Link href={`/jobs/${record.returnJob?.id}`} className="pex-chain-number">{text(record.returnJob?.jobNumber || record.returnJob?.draftNumber)}</Link>
+                        {pexReturnRecords.length > 1 && <PexStatusPill status={record.status} />}
+                      </span>)}</div>
                     : <span className="muted small-line pex-chain-none">Not linked</span>}
                 </div>
               </div>
               <div className="pex-chain-actions">
-                {job.pexAsSupply.returnJob ? (
-                  <button type="button" className="section-action-button" disabled={saving} onClick={() => { void confirm({ message: "Unlink the return job? It will not be deleted — you can relink or create a new one afterwards.", tone: "warning", confirmLabel: "Unlink" }).then((ok) => { if (ok) void deleteAction(`/api/v1/jobs/${job.id}/pex/link-return`, {}); }); }}><Unlink size={15} /> Unlink return job</button>
-                ) : (
-                  <>
-                    <button type="button" className="section-action-button" disabled={saving} onClick={() => void postAction(`/api/v1/jobs/${job.id}/pex/create-return`, {})}><Plus size={15} /> Create return job</button>
-                    <button type="button" className="section-action-button" disabled={saving} onClick={() => setPexLinkOpen((v) => !v)}><Search size={15} /> Link to existing PEX return</button>
-                  </>
-                )}
+                {pexReturnRecords.map((record) => (
+                  <button key={record.id} type="button" className="section-action-button" disabled={saving} onClick={() => { void confirm({ message: "Unlink the return job? It will not be deleted — you can relink or create a new one afterwards.", tone: "warning", confirmLabel: "Unlink" }).then((ok) => { if (ok) void postAction(`/api/v1/pex/${record.id}/unlink`, {}); }); }}><Unlink size={15} /> {pexReturnRecords.length > 1 ? `Unlink ${text(record.returnJob?.jobNumber || record.returnJob?.draftNumber)}` : "Unlink return job"}</button>
+                ))}
+                {pexReturnRecords.length === 0 && <button type="button" className="section-action-button" disabled={saving} onClick={() => void postAction(`/api/v1/jobs/${job.id}/pex/create-return`, {})}><Plus size={15} /> Create return job</button>}
+                <button type="button" className="section-action-button" disabled={saving} onClick={() => setPexLinkOpen((v) => !v)}><Search size={15} /> {pexReturnRecords.length > 0 ? "Link another PEX return" : "Link to existing PEX return"}</button>
               </div>
-              {!job.pexAsSupply.returnJob && pexLinkOpen && <div className="drawer-fields pex-link-search">
-                <label className="wide party-selector" onBlur={closeDropdownUnlessWithin(() => setPexReturnJobOptions([]))}><span>Link an existing unlinked PEX return job</span><div><Search size={14} /><input value={pexReturnJobQuery} onChange={(e) => { setPexReturnJobQuery(e.target.value); setSelectedPexReturnJobId(""); }} placeholder="Search unlinked PEX return jobs…" /></div>{pexReturnJobOptions.length > 0 && <div className="selector-results">{pexReturnJobOptions.map((option) => <button type="button" key={option.id} onClick={() => { setSelectedPexReturnJobId(option.id); setPexReturnJobQuery(text(option.jobNumber || option.draftNumber)); setPexReturnJobOptions([]); }}><strong>{text(option.jobNumber || option.draftNumber)}</strong><span>{text(option.customer?.name || option.customer?.tradingName)}</span></button>)}</div>}</label>
+              {pexLinkOpen && <div className="drawer-fields pex-link-search">
+                <label className="wide party-selector" onBlur={closeDropdownUnlessWithin(() => setPexReturnJobOptions([]))}><span>{pexReturnRecords.length > 0 ? "Link another unlinked PEX return job" : "Link an existing unlinked PEX return job"}</span><div><Search size={14} /><input value={pexReturnJobQuery} onChange={(e) => { setPexReturnJobQuery(e.target.value); setSelectedPexReturnJobId(""); }} placeholder="Search unlinked PEX return jobs…" /></div>{pexReturnJobOptions.length > 0 && <div className="selector-results">{pexReturnJobOptions.map((option) => <button type="button" key={option.id} onClick={() => { setSelectedPexReturnJobId(option.id); setPexReturnJobQuery(text(option.jobNumber || option.draftNumber)); setPexReturnJobOptions([]); }}><strong>{text(option.jobNumber || option.draftNumber)}</strong><span>{text(option.customer?.name || option.customer?.tradingName)}</span></button>)}</div>}</label>
                 <div className="stack-row"><button type="button" className="section-action-button" disabled={saving || !selectedPexReturnJobId} onClick={() => void postAction(`/api/v1/jobs/${job.id}/pex/link-return`, { returnJobId: selectedPexReturnJobId }).then(() => { setSelectedPexReturnJobId(""); setPexReturnJobQuery(""); setPexLinkOpen(false); })}>Link return job</button><button type="button" className="quiet-button" onClick={() => { setPexLinkOpen(false); setSelectedPexReturnJobId(""); setPexReturnJobQuery(""); }}>Cancel</button></div>
               </div>}
               <div className="pex-chain-footer">
-                <p>{job.pexAsSupply.returnJob ? "Remove link if incorrectly linked." : "No return job linked yet — it is created automatically once this job is completed, or link/create one using the buttons above."}</p>
-                <div><button type="button" className="table-action" disabled={saving} onClick={() => void openPexHistory(String(job.pexAsSupply?.id))}>View history</button></div>
+                <p>{pexReturnRecords.length > 0 ? "Remove a link if it is incorrect. A second PEX return job can be linked here, or by typing this job's number in the return job's Previous job number." : "No return job linked yet — it is created automatically once this job is completed, or link/create one using the buttons above."}</p>
+                <div>{pexReturnRecords.length > 1
+                  ? pexReturnRecords.map((record) => <button key={record.id} type="button" className="table-action" disabled={saving} onClick={() => void openPexHistory(String(record.id))}>History {text(record.returnJob?.jobNumber || record.returnJob?.draftNumber)}</button>)
+                  : <button type="button" className="table-action" disabled={saving} onClick={() => void openPexHistory(String(job.pexAsSupply?.id))}>View history</button>}</div>
               </div>
             </section>}
 
