@@ -309,6 +309,32 @@ async function attachReturnJobTx(
   returnJob: ScopedJob,
   pexAsSupply: { id: string; supplyDate: Date | null; returnDate: Date | null } | null,
 ) {
+  // 2026-12-01, user report (BRE969 / BRE1020): the return job had already been sent straight to PEX Inventory, so it already owns a
+  // standalone PEX record (returnJobId set, no supply job). Linking it to its supply job must adopt that record rather than make a second
+  // one (returnJobId is unique) — and the supply job's own "awaiting core" record, which never got its return, is folded into it.
+  const direct = await tx.pexRecord.findFirst({ where: { companyId, returnJobId: returnJob.id, supplyJobId: null } });
+  if (direct) {
+    const waiting = pexAsSupply && pexAsSupply.id !== direct.id ? await tx.pexRecord.findFirst({ where: { id: pexAsSupply.id, companyId, returnJobId: null } }) : null;
+    const sibling = waiting ? null : await tx.pexRecord.findFirst({ where: { companyId, supplyJobId: supplyJob.id }, orderBy: { createdAt: "asc" }, select: { supplyDate: true } });
+    const notes = [direct.notes, waiting?.notes].filter((n): n is string => !!n && n.trim().length > 0);
+    await tx.pexRecord.update({
+      where: { id: direct.id },
+      data: {
+        supplyJobId: supplyJob.id,
+        customerId: direct.customerId ?? supplyJob.customerId,
+        supplyDate: waiting?.supplyDate ?? sibling?.supplyDate ?? direct.supplyDate ?? supplyJob.deliveryDate ?? supplyJob.dateReceived ?? supplyJob.createdAt,
+        notes: notes.length ? Array.from(new Set(notes)).join("\n") : null,
+        updatedById: ctx.userId,
+      },
+    });
+    if (waiting) await tx.pexRecord.delete({ where: { id: waiting.id } });
+    if (returnJob.previousJobNumber !== supplyJob.jobNumber) {
+      await tx.job.update({ where: { id: returnJob.id }, data: { previousJobNumber: supplyJob.jobNumber, updatedById: ctx.userId } });
+    }
+    await addActivity(tx, ctx, supplyJob.id, "PEX_RETURN_LINKED", `PEX return job ${returnJob.jobNumber ?? returnJob.draftNumber} linked.`, { returnJobId: returnJob.id });
+    await addActivity(tx, ctx, returnJob.id, "PEX_RETURN_LINKED", `Linked as the PEX return job for supply job ${supplyJob.jobNumber ?? supplyJob.draftNumber}.`, { supplyJobId: supplyJob.id });
+    return;
+  }
   // 2026-12-01: a further return job of the same supply job (no unreturned record left) gets a record of its own: same supply leg,
   // and the unit is named after the return job's own component.
   const sibling = pexAsSupply ? null : await tx.pexRecord.findFirst({ where: { companyId, supplyJobId: supplyJob.id }, orderBy: { createdAt: "asc" }, select: { supplyDate: true } });
@@ -435,7 +461,8 @@ export async function syncPexReturnFromPreviousJob(
 ) {
   const previous = job.previousJobNumber?.trim();
   if (job.type !== "PEX_RETURN" || !previous) return;
-  const alreadyInAPexRecord = await tx.pexRecord.findFirst({ where: { companyId, returnJobId: job.id }, select: { id: true } });
+  // A record with a supply job already is a finished link; a standalone one (sent straight to PEX Inventory) is adopted by attachReturnJobTx.
+  const alreadyInAPexRecord = await tx.pexRecord.findFirst({ where: { companyId, returnJobId: job.id, supplyJobId: { not: null } }, select: { id: true } });
   if (alreadyInAPexRecord) return;
   const supplyJob = await tx.job.findFirst({ where: { companyId, type: "PEX_SUPPLY", jobNumber: previous } });
   if (!supplyJob || supplyJob.status === "CANCELLED") return;
@@ -540,7 +567,8 @@ export async function linkPexReturnJob(ctx: RequestContext, supplyJobId: string,
     const pexAsSupply = await tx.pexRecord.findFirst({ where: { companyId, supplyJobId: supplyJob.id, returnJobId: null } });
     const returnJob = await requireScopedJob(tx, companyId, input.returnJobId);
     if (returnJob.type !== "PEX_RETURN") throw new StockError("INVALID_JOB_TYPE", "Only a PEX Return job can be linked as a return job.");
-    const alreadyLinkedElsewhere = await tx.pexRecord.findFirst({ where: { companyId, returnJobId: returnJob.id } });
+    // A job sent straight to PEX Inventory has a standalone record (no supply job) — that one is adopted, not "linked elsewhere".
+    const alreadyLinkedElsewhere = await tx.pexRecord.findFirst({ where: { companyId, returnJobId: returnJob.id, supplyJobId: { not: null } } });
     if (alreadyLinkedElsewhere) throw new StockError("PEX_ALREADY_LINKED", "That job is already linked as a return job elsewhere.");
     await attachReturnJobTx(tx, ctx, companyId, supplyJob, returnJob, pexAsSupply);
     const record = await tx.pexRecord.findFirst({ where: { companyId, returnJobId: returnJob.id } });
