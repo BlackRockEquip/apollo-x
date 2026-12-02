@@ -411,7 +411,6 @@ export function JobItemsPanel({ jobId, jobNumber, jobType, build, items, stepsFo
   const railView = (
     <nav className="ji-rail" aria-label={`${nouns} in this job`}>
       <div className="ji-rail-head"><span>{noun === "job" ? "Jobs" : "Items"} in {jobNumber ?? "this job"}</span><small>{items.length}</small></div>
-      <button type="button" aria-current={!selected ? "true" : undefined} className={`ji-rail-overview${!selected ? " active" : ""}`} onClick={() => onSelect?.("")}>Overview <small>All {nouns}</small></button>
       {items.map((item) => {
         const type = typeOf(item);
         const isSelected = selectedId === item.id;

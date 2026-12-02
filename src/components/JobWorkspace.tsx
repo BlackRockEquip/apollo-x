@@ -684,6 +684,16 @@ export function JobWorkspace({ mode, jobId }: { mode: "create" | "detail"; jobId
   const [selectedItemSlot, setSelectedItemSlot] = useState<HTMLElement | null>(null);
   // 2026-12-02, option A: where the list of jobs is drawn (left column) when a job holds several jobs.
   const [railSlot, setRailSlot] = useState<HTMLElement | null>(null);
+  // 2026-12-02, user request: a job with several jobs opens on its first job (there is no Overview button in the job list). Done once per
+  // job, so choosing "All" in a Parts / Outwork filter afterwards sticks.
+  const defaultedJobId = useRef<string | null>(null);
+  const firstJobItemId = job?.jobItems?.[0]?.id ?? null;
+  useEffect(() => {
+    if (mode !== "detail" || !job || !firstJobItemId || defaultedJobId.current === job.id) return;
+    defaultedJobId.current = job.id;
+    const insideJobs = !(industryBuild === "ENGINEERING" && String(job.type) !== "FIELD_SERVICE");
+    if (insideJobs && tenantRole !== "USER") setItemFilter(firstJobItemId);
+  }, [mode, job, firstJobItemId, industryBuild, tenantRole]);
   const [tagsOpen, setTagsOpen] = useState(false);
   const [partItemId, setPartItemId] = useState("");
   const [photoItemId, setPhotoItemId] = useState("");
@@ -4423,6 +4433,14 @@ export function JobWorkspace({ mode, jobId }: { mode: "create" | "detail"; jobId
     mechanicEtaDate: (job.mechanicEtaDate as string | null) ?? null,
   } : null;
   const selectedItem = jobItemRows.find((item) => item.id === activeItemFilter) ?? null;
+  // 2026-12-02, user report: on BRE1243-2 (a standard repair) the Job type read "Field service", the type of job 1, which the whole job
+  // follows. With several jobs the box shows the type of the job that is open.
+  const shownJobType = mode === "detail" && jobItemRows.length > 0 && selectedItem?.type ? String(selectedItem.type) : form.type;
+  // 2026-12-02, user request: with several jobs the Job type box changes the type of the job that is open (the job itself follows job 1).
+  const multiTypeEdit = mode === "detail" && jobItemRows.length > 0 && !!selectedItem;
+  const jobTypeChoices: Array<[string, string]> = multiTypeEdit
+    ? (insideTypeOptions.some(([value]) => value === shownJobType) ? insideTypeOptions : [[shownJobType, (typeLabels as Record<string, string>)[shownJobType] ?? shownJobType] as [string, string], ...insideTypeOptions])
+    : jobTypeOptions(mode === "detail" ? String(job?.type ?? "") : "");
   // Workshop build (no item list): the job's own fields make the one tag for the whole job.
   const wholeJobTagItem = job && mode === "detail" && !itemsListOn && !addJobStripOn ? {
     id: "job-tag",
@@ -4542,7 +4560,7 @@ export function JobWorkspace({ mode, jobId }: { mode: "create" | "detail"; jobId
       <header><div><h2>Job details</h2></div></header>
       <fieldset disabled={mechanicFieldsLocked} className="unstyled-fieldset">
       <div className="drawer-fields">
-        {isFieldForm ? <label><span>Job type *</span><select value={form.type} disabled={mode === "detail" && jobItemRows.length > 0} title={mode === "detail" && jobItemRows.length > 0 ? "The job follows job 1. Change the type of job 1 in the list above." : undefined} onChange={(e) => updateField("type", e.target.value)}>{jobTypeOptions(mode === "detail" ? String(job?.type ?? "") : "").map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label> : <div style={{ display: "grid", gap: 7, alignContent: "start" }}><label><span>Job type *</span><select value={form.type} disabled={mode === "detail" && jobItemRows.length > 0} title={mode === "detail" && jobItemRows.length > 0 ? "The job follows job 1. Change the type of job 1 in the list above." : undefined} onChange={(e) => updateField("type", e.target.value)}>{jobTypeOptions(mode === "detail" ? String(job?.type ?? "") : "").map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>{warrantyTickbox}</div>}
+        {isFieldForm ? <label><span>Job type *</span><select value={shownJobType} disabled={mode === "detail" && jobItemRows.length > 0 && (!selectedItem || saving)} title={multiTypeEdit ? "Changes the type of the job that is open." : undefined} onChange={(e) => (multiTypeEdit ? void changeOpenJobType(e.target.value) : updateField("type", e.target.value))}>{jobTypeChoices.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label> : <div style={{ display: "grid", gap: 7, alignContent: "start" }}><label><span>Job type *</span><select value={shownJobType} disabled={mode === "detail" && jobItemRows.length > 0 && (!selectedItem || saving)} title={multiTypeEdit ? "Changes the type of the job that is open." : undefined} onChange={(e) => (multiTypeEdit ? void changeOpenJobType(e.target.value) : updateField("type", e.target.value))}>{jobTypeChoices.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>{warrantyTickbox}</div>}
         {isFieldForm && previousJobField}
         {isFieldForm && warrantyTickbox}
         {!isFieldForm && (
@@ -5490,7 +5508,7 @@ export function JobWorkspace({ mode, jobId }: { mode: "create" | "detail"; jobId
       <header><div><h2>Work requested</h2><p>What the customer wants done, and the machine it is on.</p></div></header>
       <fieldset disabled={mechanicFieldsLocked} className="unstyled-fieldset">
       <div className="drawer-fields">
-        <label><span>Job type *</span><select value={form.type} disabled={mode === "detail" && jobItemRows.length > 0} title={mode === "detail" && jobItemRows.length > 0 ? "The job follows job 1. Change the type of job 1 in the list above." : undefined} onChange={(e) => updateField("type", e.target.value)}>{jobTypeOptions(mode === "detail" ? String(job?.type ?? "") : "").map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+        <label><span>Job type *</span><select value={shownJobType} disabled={mode === "detail" && jobItemRows.length > 0 && (!selectedItem || saving)} title={multiTypeEdit ? "Changes the type of the job that is open." : undefined} onChange={(e) => (multiTypeEdit ? void changeOpenJobType(e.target.value) : updateField("type", e.target.value))}>{jobTypeChoices.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
         {previousJobField}
         {warrantyTickbox}
         <label className="wide"><span>Job description</span><textarea rows={3} value={form.description} onChange={(e) => updateField("description", e.target.value)} /></label>
@@ -5705,6 +5723,29 @@ export function JobWorkspace({ mode, jobId }: { mode: "create" | "detail"; jobId
   const flowsDiffer = insideFlowGroups.length > 1;
   const activeGroup = selectedItem ? insideFlowGroups.find((group) => group.itemIds.includes(selectedItem.id)) : insideFlowGroups.length === 1 ? insideFlowGroups[0] : undefined;
   const stepperItemStatuses = activeGroup ? activeGroup.statuses : jobItemRows.length > 0 ? jobItemRows.map((item) => String(item.status)) : job ? [String(job.status)] : [];
+  // Changes the type of the job that is open (PATCH the item), after a warning when the new type works through different steps.
+  async function changeOpenJobType(type: string) {
+    if (!job || !selectedItem) return;
+    const currentType = String(selectedItem.type || job.type);
+    if (type === currentType) return;
+    const stepsOf = (value: string) => statusStepsForJobType(value as typeof job.type, industryBuild) as string[];
+    const before = stepsOf(currentType);
+    const after = stepsOf(type);
+    const sameSteps = before.length === after.length && before.every((step, index) => step === after[index]);
+    const label = (typeLabels as Record<string, string>)[type] ?? type;
+    if (!sameSteps && !(await confirm({ message: `Change ${itemTag(job.jobNumber, selectedItem.sequence)} to ${label}? It works through different steps, so its status may go back to the first step of that type.`, tone: "warning", confirmLabel: "Change type" }))) return;
+    setSaving(true); setError("");
+    try {
+      const response = await fetch(`/api/v1/jobs/${job.id}/items?itemId=${selectedItem.id}`, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ type }) });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(body?.error?.message || "Unable to change the job type.");
+      await load(true);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Unable to change the job type.");
+    } finally {
+      setSaving(false);
+    }
+  }
   async function moveFromItemsStepper(step: string, group?: { itemIds: string[]; type: string }) {
     if (!job) return;
     if (needsDocumentCheck(industryBuild, step) && !(await confirm(DOCUMENT_CHECK_CONFIRM))) return;
