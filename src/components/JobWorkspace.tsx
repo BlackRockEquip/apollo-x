@@ -6211,7 +6211,8 @@ export function JobWorkspace({ mode, jobId }: { mode: "create" | "detail"; jobId
           {/* 2026-10-29, user request: the item list sits above the item header and the tabs (as in the item mockup), so it is on screen whatever tab is open. */}
           {jobCardsAboveItems && <form className="job-layout" id="job-edit-form" onSubmit={submitDraft} onBlur={flushAutosave}>{jobTopSections}</form>}
           {!tabletLayout && !jobTabsAtTop && itemsPanelSection}
-          {!tabletLayout && itemsListOn && (
+          {/* 2026-12-02, user request: the job title / Change status strip adds nothing beside the job list and the steps at the top, so it is gone in the job-list layout. */}
+          {!tabletLayout && !railOn && itemsListOn && (
             <ItemHeader
               tag={selectedItem ? itemTag(job.jobNumber, selectedItem.sequence) : jobItemRows.length === 0 ? itemTag(job.jobNumber, 1) : `JOB ${job.jobNumber ?? job.draftNumber ?? ""}`}
               title={selectedItem ? (selectedItem.component || (insideNoun === "job" ? "Job" : "Item")) : jobItemRows.length === 0 ? (String(job.component || "") || (insideNoun === "job" ? "Job" : "Item")) : (insideNoun === "job" ? "All jobs" : "All items")}

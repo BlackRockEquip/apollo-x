@@ -455,7 +455,7 @@ export function JobItemsPanel({ jobId, jobNumber, jobType, build, items, stepsFo
 
   return (
     <>
-    {tabsMode ? (rail ? (railSlot ? <>{createPortal(railView, railSlot)}{afterTabs}{panesView}</> : null) : <>{tabsView}{afterTabs}</>) : (
+    {tabsMode ? (rail ? (railSlot ? <>{createPortal(railView, railSlot)}{selectedCard}{afterTabs}{panesView}</> : null) : <>{tabsView}{afterTabs}</>) : (
     <section className="detail-panel full-row ji-card">
       <header className="ji-card-head">
         <div>
@@ -552,7 +552,8 @@ export function JobItemsPanel({ jobId, jobNumber, jobType, build, items, stepsFo
     </section>)}
 
     {!tabsMode && afterTabs}
-    {selectedCard && (selectedSlot ? createPortal(selectedCard, selectedSlot) : selectedCard)}
+    {/* 2026-12-02, user request: with the job list on the left the job's action bar (Reassign, Edit, Remove) sits at the top of the right side, not at the bottom of the Details tab. */}
+    {selectedCard && !(tabsMode && rail) && (selectedSlot ? createPortal(selectedCard, selectedSlot) : selectedCard)}
     {editDialog}
     </>
   );
