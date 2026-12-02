@@ -682,6 +682,8 @@ export function JobWorkspace({ mode, jobId }: { mode: "create" | "detail"; jobId
   const [itemFilter, setItemFilter] = useState("all");
   // Where the selected item's detail card is drawn: inside the Details tab (the item list itself sits above the tabs).
   const [selectedItemSlot, setSelectedItemSlot] = useState<HTMLElement | null>(null);
+  // 2026-12-02, option A: where the list of jobs is drawn (left column) when a job holds several jobs.
+  const [railSlot, setRailSlot] = useState<HTMLElement | null>(null);
   const [tagsOpen, setTagsOpen] = useState(false);
   const [partItemId, setPartItemId] = useState("");
   const [photoItemId, setPhotoItemId] = useState("");
@@ -3075,7 +3077,7 @@ export function JobWorkspace({ mode, jobId }: { mode: "create" | "detail"; jobId
     const kv = (pairs: Array<[string, string]>, mono: string[] = []) => pairs.map(([label, value]) => `<div class="kv"><span>${escapeHtml(label)}</span><em${mono.includes(label) ? ' class="mono"' : ""}>${escapeHtml(value || "—")}</em></div>`).join("");
     const customerRef = [form.customerReference, form.purchaseOrderNumber].filter(Boolean).join(" / ");
     // A multi-item job lists every item (tag, component, machine, work requested) instead of item 1's machine / component only.
-    const itemsTable = jobCardItemsTable(job as unknown as JobDocJob, { machinistsOf: itemMachinistText, machinistHeader: "Machinists" });
+    const itemsTable = jobCardItemsTable(job as unknown as JobDocJob, { machinistsOf: itemMachinistText, machinistHeader: industryBuild === "ENGINEERING" ? "Machinists" : "Mechanics" });
     const machineHtml = itemsTable
       ? `<div class="block"><div class="sec"><b>Items (${itemsTable.rows.length})</b><i></i></div><table class="items"><thead><tr>${itemsTable.headers.map((h) => `<th>${escapeHtml(h)}</th>`).join("")}</tr></thead><tbody>${itemsTable.rows.map((row) => `<tr>${row.map((cell, index) => `<td${index === 0 ? ' class="mono tg"' : ""}>${escapeHtml(cell)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`
       : `<div class="block">
@@ -4561,7 +4563,7 @@ export function JobWorkspace({ mode, jobId }: { mode: "create" | "detail"; jobId
         <label><span>{machinist.build}</span>
           <NamedPicker value={form.buildMechanicId} options={mechanics} emptyLabel="—" ariaLabel={machinist.build} onChange={(id) => updateField("buildMechanicId", id)} onCreate={(name) => createStaffOption("mechanic", name)} />
         </label>
-        {mode === "detail" && ((job?.jobItems?.length ?? 0) > 0) && <span className="muted small-line wide">Items can have their own machinists (see the item list above). An item without its own follows these.</span>}
+        {mode === "detail" && ((job?.jobItems?.length ?? 0) > 0) && <span className="muted small-line wide">Items can have their own {industryBuild === "ENGINEERING" ? "machinists" : "mechanics"} (see the item list above). An item without its own follows these.</span>}
         <label><span>Import tracking number</span><input value={form.importTrackingNumber} onChange={(e) => updateField("importTrackingNumber", e.target.value)} /></label>
         {previousJobField}
           </>
@@ -5682,6 +5684,8 @@ export function JobWorkspace({ mode, jobId }: { mode: "create" | "detail"; jobId
   const itemsStepperOn = itemsListOn;
   // The tabbed jobs bar (JobItemsPanel `tabs`) is drawn once the job really holds jobs; Engineering keeps its item list where it was.
   const jobTabsAtTop = itemsListOn && insideNoun === "job" && jobItemRows.length > 0;
+  // The job list in a left column, the selected job on the right (not on the tablet layout).
+  const railOn = !tabletLayout && jobTabsAtTop && isValidElement(itemsPanelSection);
   // 2026-11-25, "multiple jobs within a job": inside jobs of different types follow different steps, so they are grouped by the steps they
   // share. One group is the familiar single stepper; several groups (e.g. a field job and a repair) get one stepper each until a job is
   // selected, then only that job's stepper shows.
@@ -6198,7 +6202,11 @@ export function JobWorkspace({ mode, jobId }: { mode: "create" | "detail"; jobId
               above every section (facts strip, job cards, the open job's details and tabs). */}
           {/* 2026-12-02, user request: with the job tabs on top, the facts strip (Scheduled, Technician, Site ...) sits between the tabs and the
               selected job's Details card instead of below it. */}
-          {!tabletLayout && jobTabsAtTop && (isValidElement(itemsPanelSection) ? cloneElement(itemsPanelSection as ReactElement<{ afterTabs?: ReactNode }>, { afterTabs: <JobFactsStrip items={factItems} /> }) : itemsPanelSection)}
+          {/* 2026-12-02, user request (option A): the jobs are listed down the left, the selected job fills the right. */}
+          <div className={railOn ? "jw-multi" : "jw-flat"}>
+          {railOn && <aside className="jw-multi-rail" ref={setRailSlot} aria-label="Jobs in this job" />}
+          <div className="jw-multi-main">
+          {!tabletLayout && jobTabsAtTop && (isValidElement(itemsPanelSection) ? cloneElement(itemsPanelSection as ReactElement<{ afterTabs?: ReactNode; rail?: boolean; railSlot?: HTMLElement | null }>, { afterTabs: <JobFactsStrip items={factItems} />, rail: true, railSlot }) : itemsPanelSection)}
           {!tabletLayout && !(jobTabsAtTop && isValidElement(itemsPanelSection)) && <JobFactsStrip items={factItems} />}
           {/* 2026-10-29, user request: the item list sits above the item header and the tabs (as in the item mockup), so it is on screen whatever tab is open. */}
           {jobCardsAboveItems && <form className="job-layout" id="job-edit-form" onSubmit={submitDraft} onBlur={flushAutosave}>{jobTopSections}</form>}
@@ -6228,6 +6236,8 @@ export function JobWorkspace({ mode, jobId }: { mode: "create" | "detail"; jobId
               )}
             </div>
           )}
+          </div>
+          </div>
 
 
           {partsListDialog && (() => {

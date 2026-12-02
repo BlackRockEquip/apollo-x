@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { ChevronDown, FileText, Pencil, Plus, Printer, Trash2, UserCog, X } from "lucide-react";
 import { StatusPill } from "@/components/StatusPill";
@@ -59,6 +59,12 @@ type Props = {
   /** 2026-12-02, user request: drawn between the job tabs and the selected job's Details card (the job summary bar sits above the details). */
   afterTabs?: ReactNode;
   /**
+   * 2026-12-02, user request (option A): with several jobs the job list sits in a left column and the selected job fills the right. When
+   * `rail` is on, the list is drawn into `railSlot` (a portal) and the add form / overview stay in the main column.
+   */
+  rail?: boolean;
+  railSlot?: HTMLElement | null;
+  /**
    * 2026-10-30, user request: an item can have its own Machinist 'Assess' / 'Final' (a blank one follows the job's). The company's
    * machinists, the Engineering field names, and the job's own two machinists (what a blank item follows).
    */
@@ -93,7 +99,7 @@ function fmtDate(value: string | null): string {
   return Number.isNaN(date.getTime()) ? "-" : date.toLocaleDateString("en-ZA");
 }
 
-export function JobItemsPanel({ jobId, jobNumber, jobType, build, items, stepsForType, typeLabels, typeOptions, noun = "item", statusLabels, staffEtaLabel, canEdit, locked, confirm, onChanged, onError, onDeliveryNote, confirmDocuments, links, selectedId = "", onSelect, onPrintTags, virtual = false, selectedSlot, afterTabs, mechanics = [], machinistLabels = { strip: "Machinist 'Assess'", build: "Machinist 'Final'" }, jobMachinists = {}, onCreateMechanic, tabs = false, jobCustomerPo = null }: Props) {
+export function JobItemsPanel({ jobId, jobNumber, jobType, build, items, stepsForType, typeLabels, typeOptions, noun = "item", statusLabels, staffEtaLabel, canEdit, locked, confirm, onChanged, onError, onDeliveryNote, confirmDocuments, links, selectedId = "", onSelect, onPrintTags, virtual = false, selectedSlot, afterTabs, rail = false, railSlot = null, mechanics = [], machinistLabels = { strip: "Machinist 'Assess'", build: "Machinist 'Final'" }, jobMachinists = {}, onCreateMechanic, tabs = false, jobCustomerPo = null }: Props) {
   const [busy, setBusy] = useState<string | null>(null);
   // The id of the job just added, so the new job opens on its own tab (tabbed layout).
   const createdId = useRef<string | null>(null);
@@ -104,6 +110,12 @@ export function JobItemsPanel({ jobId, jobNumber, jobType, build, items, stepsFo
   const [collapsed, setCollapsed] = useState(false);
   // "Reassign machinist" on the selected item: the two choices being made, before they are saved.
   const [reassign, setReassign] = useState<{ id: string; strip: string; build: string } | null>(null);
+  useEffect(() => {
+    if (!editing) return;
+    const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") { setEditing(null); setDraft(null); } };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [editing]);
   const mechanicName = (id: string | null | undefined) => (id ? mechanics.find((m) => m.id === id)?.label ?? "" : "");
   const machinistsOf = (item: ItemRow) => {
     const m = itemMachinists(item, jobMachinists);
@@ -113,6 +125,9 @@ export function JobItemsPanel({ jobId, jobNumber, jobType, build, items, stepsFo
   const typeOf = (item: ItemRow) => itemEffectiveType(item.type, jobType);
   const rollup = summarizeFlowItems(items.map((item) => ({ status: item.status, steps: stepsForType(typeOf(item)) })));
   const nouns = `${noun}s`;
+  // 2026-12-02, user request: "machinist" is Engineering wording only; Workshop says "mechanic".
+  const staff = build === "ENGINEERING" ? "machinist" : "mechanic";
+  const Staff = staff === "machinist" ? "Machinist" : "Mechanic";
   // Workshop (and other non-Engineering) jobs that are still one job show a slim "Add job" strip instead of the whole list.
   const compact = virtual && (noun === "job" || jobType === "FIELD_SERVICE");
   // More than one type among the inside jobs: the table shows each one's type.
@@ -216,7 +231,7 @@ export function JobItemsPanel({ jobId, jobNumber, jobType, build, items, stepsFo
             <p>The tabs below show only this {noun}. Use the status steps above, or Change status, to move it.</p>
           </div>
           <div className="ji-head-right">
-            {editable && mechanics.length > 0 && <button type="button" className="quiet-button" onClick={() => setReassign(reassign?.id === selected.id ? null : { id: selected.id, strip: selected.stripMechanicId ?? "", build: selected.buildMechanicId ?? "" })} aria-expanded={reassign?.id === selected.id}><UserCog size={13} /> Reassign machinist</button>}
+            {editable && mechanics.length > 0 && <button type="button" className="quiet-button" onClick={() => setReassign(reassign?.id === selected.id ? null : { id: selected.id, strip: selected.stripMechanicId ?? "", build: selected.buildMechanicId ?? "" })} aria-expanded={reassign?.id === selected.id}><UserCog size={13} /> Reassign {staff}</button>}
             {editable && <button type="button" className="quiet-button" onClick={() => startEdit(selected)}><Pencil size={13} /> Edit {noun}</button>}
             {editable && tabsMode && <button type="button" className="quiet-button" disabled={items.length <= 1 || busy === selected.id} title={items.length <= 1 ? "A job needs at least one job inside it" : undefined} onClick={() => void removeItem(selected)}><Trash2 size={13} /> Remove {noun}</button>}
           </div>
@@ -251,12 +266,12 @@ export function JobItemsPanel({ jobId, jobNumber, jobType, build, items, stepsFo
           </div>
         </div>
         {reassign && reassign.id === selected.id && (
-          <div className="ji-reassign" role="group" aria-label={`Reassign the machinists of ${selectedTag}`}>
-            <p>Who works on {selectedTag}? Pick a name, or type a new one to add it. Leave a box on &quot;Same as the job&quot; and the item follows the job&apos;s machinist{jobMachinists.stripMechanicId || jobMachinists.buildMechanicId ? ` (${machinistLabels.strip}: ${mechanicName(jobMachinists.stripMechanicId) || "-"}, ${machinistLabels.build}: ${mechanicName(jobMachinists.buildMechanicId) || "-"})` : ""}.</p>
+          <div className="ji-reassign" role="group" aria-label={`Reassign the ${staff}s of ${selectedTag}`}>
+            <p>Who works on {selectedTag}? Pick a name, or type a new one to add it. Leave a box on &quot;Same as the job&quot; and the {noun} follows the job&apos;s {staff}{jobMachinists.stripMechanicId || jobMachinists.buildMechanicId ? ` (${machinistLabels.strip}: ${mechanicName(jobMachinists.stripMechanicId) || "-"}, ${machinistLabels.build}: ${mechanicName(jobMachinists.buildMechanicId) || "-"})` : ""}.</p>
             <label><span>{machinistLabels.strip}</span><NamedPicker value={reassign.strip} options={mechanics} emptyLabel="Same as the job" ariaLabel={machinistLabels.strip} onChange={(id) => setReassign({ ...reassign, strip: id })} onCreate={onCreateMechanic} /></label>
             <label><span>{machinistLabels.build}</span><NamedPicker value={reassign.build} options={mechanics} emptyLabel="Same as the job" ariaLabel={machinistLabels.build} onChange={(id) => setReassign({ ...reassign, build: id })} onCreate={onCreateMechanic} /></label>
             <div className="ji-edit-actions">
-              <button type="button" className="gold-button" disabled={busy === selected.id} onClick={() => void saveReassign()}>Save machinists</button>
+              <button type="button" className="gold-button" disabled={busy === selected.id} onClick={() => void saveReassign()}>Save {staff}s</button>
               <button type="button" className="quiet-button" onClick={() => setReassign(null)}>Cancel</button>
             </div>
           </div>
@@ -324,37 +339,10 @@ export function JobItemsPanel({ jobId, jobNumber, jobType, build, items, stepsFo
 
   // ---- Tabbed layout: Overview + a tab per job + Add job ----
   const editingItem = editing ? items.find((item) => item.id === editing) : undefined;
-  const tabsView = (
-    <section className="detail-panel full-row ji-card ji-tabs-card">
-      <div className="ji-tabbar" role="tablist" aria-label={`${nouns} in this job`}>
-        <button type="button" role="tab" aria-selected={!selected} className={`ji-tab ji-tab-overview${!selected ? " active" : ""}`} onClick={() => onSelect?.("")}>Overview</button>
-        {items.map((item) => {
-          const type = typeOf(item);
-          const isSelected = selectedId === item.id;
-          return (
-            <button key={item.id} type="button" role="tab" aria-selected={isSelected} className={`ji-tab${isSelected ? " active" : ""}`} style={{ "--ji-tab-color": typeColor(type) } as CSSProperties} onClick={() => onSelect?.(item.id)}>
-              <span className="ji-tab-dot" aria-hidden="true" />
-              <span className="ji-tab-text"><b>{itemTag(jobNumber, item.sequence)}</b><small>{typeLabels[type] ?? type}</small></span>
-              <StatusPill status={item.status} build={build} />
-            </button>
-          );
-        })}
-        {canAdd && <button type="button" className="ji-tab-add" onClick={startAdd}><Plus size={14} /> Add job</button>}
-        <span className="ji-tabbar-spacer" />
-        {onPrintTags && <button type="button" className="quiet-button" onClick={onPrintTags}><Printer size={13} /> Print tags</button>}
-        {onDeliveryNote && <button type="button" className="quiet-button" onClick={onDeliveryNote}><FileText size={13} /> Delivery note</button>}
-      </div>
+  const tabPanes = (
+    <>
       {adding && <div className="ji-tab-pane">{renderAddForm()}</div>}
-      {editingItem && draft && (
-        <div className="ji-tab-pane">
-          <div className="ji-paste-head">
-            <strong>Edit {itemTag(jobNumber, editingItem.sequence)}</strong>
-            <button type="button" className="ji-icon" onClick={() => { setEditing(null); setDraft(null); }} aria-label="Close the editor"><X size={15} /></button>
-          </div>
-          {renderEditor(editingItem)}
-        </div>
-      )}
-      {!selected && !adding && !editingItem && (
+      {!selected && !adding && (
         <div className="ji-overview">
           {items.map((item) => {
             const type = typeOf(item);
@@ -393,12 +381,80 @@ export function JobItemsPanel({ jobId, jobNumber, jobType, build, items, stepsFo
           {canAdd && <button type="button" className="ji-ov-add" onClick={startAdd}><Plus size={18} /> Add another {noun}</button>}
         </div>
       )}
+    </>
+  );
+  const tabsView = (
+    <section className="detail-panel full-row ji-card ji-tabs-card">
+      <div className="ji-tabbar" role="tablist" aria-label={`${nouns} in this job`}>
+        <button type="button" role="tab" aria-selected={!selected} className={`ji-tab ji-tab-overview${!selected ? " active" : ""}`} onClick={() => onSelect?.("")}>Overview</button>
+        {items.map((item) => {
+          const type = typeOf(item);
+          const isSelected = selectedId === item.id;
+          return (
+            <button key={item.id} type="button" role="tab" aria-selected={isSelected} className={`ji-tab${isSelected ? " active" : ""}`} style={{ "--ji-tab-color": typeColor(type) } as CSSProperties} onClick={() => onSelect?.(item.id)}>
+              <span className="ji-tab-dot" aria-hidden="true" />
+              <span className="ji-tab-text"><b>{itemTag(jobNumber, item.sequence)}</b><small>{typeLabels[type] ?? type}</small></span>
+              <StatusPill status={item.status} build={build} />
+            </button>
+          );
+        })}
+        {canAdd && <button type="button" className="ji-tab-add" onClick={startAdd}><Plus size={14} /> Add job</button>}
+        <span className="ji-tabbar-spacer" />
+        {onPrintTags && <button type="button" className="quiet-button" onClick={onPrintTags}><Printer size={13} /> Print tags</button>}
+        {onDeliveryNote && <button type="button" className="quiet-button" onClick={onDeliveryNote}><FileText size={13} /> Delivery note</button>}
+      </div>
+      {tabPanes}
     </section>
   );
 
+  const railView = (
+    <nav className="ji-rail" aria-label={`${nouns} in this job`}>
+      <div className="ji-rail-head"><span>{noun === "job" ? "Jobs" : "Items"} in {jobNumber ?? "this job"}</span><small>{items.length}</small></div>
+      <button type="button" aria-current={!selected ? "true" : undefined} className={`ji-rail-overview${!selected ? " active" : ""}`} onClick={() => onSelect?.("")}>Overview <small>All {nouns}</small></button>
+      {items.map((item) => {
+        const type = typeOf(item);
+        const isSelected = selectedId === item.id;
+        const steps = stepsForType(type).filter((step) => step !== "TO_BE_COLLECTED");
+        const position = item.status === "CANCELLED" ? -1 : Math.max(0, steps.indexOf(item.status === "WAITING_FOR_PARTS" ? "AWAIT_OUTWORK" : item.status));
+        return (
+          <button key={item.id} type="button" aria-current={isSelected ? "true" : undefined} className={`ji-rail-card${isSelected ? " active" : ""}`} style={{ "--ji-tab-color": typeColor(type) } as CSSProperties} onClick={() => onSelect?.(item.id)}>
+            <span className="ji-rail-top"><span className="ji-tab-dot" aria-hidden="true" /><b>{itemTag(jobNumber, item.sequence)}</b><StatusPill status={item.status} build={build} /></span>
+            <span className="ji-rail-type">{typeLabels[type] ?? type}{item.component ? ` · ${item.component}` : ""}</span>
+            <span className="ji-rail-bar" aria-hidden="true">{steps.map((step, index) => <span key={step} className={index <= position ? "on" : ""} />)}</span>
+            {position >= 0 && <span className="ji-rail-step">Step {position + 1} of {steps.length}</span>}
+          </button>
+        );
+      })}
+      {canAdd && <button type="button" className="ji-rail-add" onClick={startAdd}><Plus size={14} /> Add {noun}</button>}
+      {(onPrintTags || onDeliveryNote) && (
+        <div className="ji-rail-extra">
+          <span>For the whole job</span>
+          {onPrintTags && <button type="button" className="quiet-button" onClick={onPrintTags}><Printer size={13} /> Print tags</button>}
+          {onDeliveryNote && <button type="button" className="quiet-button" onClick={onDeliveryNote}><FileText size={13} /> Delivery note</button>}
+        </div>
+      )}
+    </nav>
+  );
+  // The add form and the Overview cards live in the main column beside the list; a selected job shows its own cards instead.
+  const panesView = adding || !selected ? <section className="detail-panel full-row ji-card ji-tabs-card ji-pane-card">{tabPanes}</section> : null;
+
+  // 2026-12-02, user report: Edit job opened its form at the top of the page, so you had to scroll up to use it. It now opens in a window.
+  const editDialog = tabsMode && editingItem && draft && typeof document !== "undefined" ? createPortal(
+    <div className="drawer-backdrop" role="dialog" aria-modal="true" aria-label={`Edit ${itemTag(jobNumber, editingItem.sequence)}`} onMouseDown={(e) => { if (e.target === e.currentTarget) { setEditing(null); setDraft(null); } }}>
+      <aside className="form-drawer compact-dialog ji-edit-dialog">
+        <header>
+          <div><p className="eyebrow">Edit {noun}</p><h2>{itemTag(jobNumber, editingItem.sequence)}{typesDiffer && <span className="ji-type">{typeLabels[typeOf(editingItem)] ?? typeOf(editingItem)}</span>}</h2></div>
+          <button type="button" onClick={() => { setEditing(null); setDraft(null); }} aria-label="Close the editor"><X size={18} /></button>
+        </header>
+        <div className="ji-edit-dialog-body">{renderEditor(editingItem)}</div>
+      </aside>
+    </div>,
+    document.body,
+  ) : null;
+
   return (
     <>
-    {tabsMode ? tabsView : (
+    {tabsMode ? (rail ? (railSlot ? <>{createPortal(railView, railSlot)}{afterTabs}{panesView}</> : null) : <>{tabsView}{afterTabs}</>) : (
     <section className="detail-panel full-row ji-card">
       <header className="ji-card-head">
         <div>
@@ -429,7 +485,7 @@ export function JobItemsPanel({ jobId, jobNumber, jobType, build, items, stepsFo
               <th>Machine</th>
               <th>Status</th>
               <th>ETA</th>
-              <th>Machinists</th>
+              <th>{Staff}s</th>
               <th>Linked</th>
               {editable && <th className="ji-actions-col"><span className="ji-sr">Actions</span></th>}
             </tr>
@@ -494,8 +550,9 @@ export function JobItemsPanel({ jobId, jobNumber, jobType, build, items, stepsFo
       )}
     </section>)}
 
-    {afterTabs}
+    {!tabsMode && afterTabs}
     {selectedCard && (selectedSlot ? createPortal(selectedCard, selectedSlot) : selectedCard)}
+    {editDialog}
     </>
   );
 }

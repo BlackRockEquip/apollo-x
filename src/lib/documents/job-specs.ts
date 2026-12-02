@@ -207,7 +207,7 @@ export function jobCardItemsTable(job: JobDocJob, options?: { machinistHeader?: 
 function buildJobCardSpecRaw(input: { title: string; jobLabel: string; job: JobDocJob; form: JobDocForm; labels: JobDocLabels }): DocSpec {
   const { title, jobLabel, job, form, labels } = input;
   const layout = jobCardLayout(job, form, labels);
-  const itemsTable = jobCardItemsTable(job, labels.itemMachinists ? { machinistsOf: labels.itemMachinists, machinistHeader: "Machinists" } : undefined);
+  const itemsTable = jobCardItemsTable(job, labels.itemMachinists ? { machinistsOf: labels.itemMachinists, machinistHeader: /^machinist/i.test(labels.stripLabel ?? "") ? "Machinists" : "Mechanics" } : undefined);
   const customerRef = [form.customerReference, form.purchaseOrderNumber].filter(Boolean).join(" / ");
   const blocks: DocBlock[] = [
     { type: "table", headers: ["Date in", "Previous job", "Customer ref / PO"], rows: [[dateText(form.dateReceived), form.previousJobNumber || "—", customerRef || "—"]] },

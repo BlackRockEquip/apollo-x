@@ -452,7 +452,7 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
                                   {insideTypes(job).length > 1 && <span className="ji-type">{jobTypeLabelsFor(ctx.industryBuild)[itemEffectiveType(item.type, job.type) as keyof ReturnType<typeof jobTypeLabelsFor>]}</span>}
                                   <StatusPill status={item.status} build={ctx.industryBuild} />
                                   <span className="jobs-item-machine">{machine || "—"}</span>
-                                  <span className="jobs-item-mach" title="Machinists (Assess / Final)">{machinistSummary(item.stripMechanic?.name ?? job.stripMechanic?.name, item.buildMechanic?.name ?? job.buildMechanic?.name) || "—"}</span>
+                                  <span className="jobs-item-mach" title={ctx.industryBuild === "ENGINEERING" ? "Machinists (Assess / Final)" : "Mechanics (Strip / Assemble)"}>{machinistSummary(item.stripMechanic?.name ?? job.stripMechanic?.name, item.buildMechanic?.name ?? job.buildMechanic?.name) || "—"}</span>
                                   <span className={`jobs-item-eta${late ? " late" : ""}`}>ETA {fmtDate(eta)}{late ? ` · ${late}d late` : ""}</span>
                                 </li>
                               );
