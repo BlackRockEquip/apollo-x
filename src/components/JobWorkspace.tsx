@@ -3,8 +3,8 @@
 import { useRememberedListUrl } from "@/components/RememberListUrl";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { CSSProperties, FocusEvent } from "react";
+import { cloneElement, isValidElement, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { CSSProperties, FocusEvent, ReactElement, ReactNode } from "react";
 import type { ModuleKey } from "@prisma/client";
 import { AlertTriangle, ArrowLeft, Camera, CheckCircle2, ClipboardList, Columns3, Download, FileText, Info as InfoIcon, Loader2, Mail, Pencil, Plus, Printer, RefreshCw, Save, Search, StickyNote, Trash2, Truck, Unlink, X, XCircle } from "lucide-react";
 import { ActionMenu, type ActionMenuItem } from "./job-screen/ActionMenu";
@@ -6196,8 +6196,10 @@ export function JobWorkspace({ mode, jobId }: { mode: "create" | "detail"; jobId
           {tabletSheets}
           {/* 2026-11-25, tabbed layout: the Overview / job tabs sit at the very top of the page content, straight under the fixed header,
               above every section (facts strip, job cards, the open job's details and tabs). */}
-          {!tabletLayout && jobTabsAtTop && itemsPanelSection}
-          {!tabletLayout && <JobFactsStrip items={factItems} />}
+          {/* 2026-12-02, user request: with the job tabs on top, the facts strip (Scheduled, Technician, Site ...) sits between the tabs and the
+              selected job's Details card instead of below it. */}
+          {!tabletLayout && jobTabsAtTop && (isValidElement(itemsPanelSection) ? cloneElement(itemsPanelSection as ReactElement<{ afterTabs?: ReactNode }>, { afterTabs: <JobFactsStrip items={factItems} /> }) : itemsPanelSection)}
+          {!tabletLayout && !(jobTabsAtTop && isValidElement(itemsPanelSection)) && <JobFactsStrip items={factItems} />}
           {/* 2026-10-29, user request: the item list sits above the item header and the tabs (as in the item mockup), so it is on screen whatever tab is open. */}
           {jobCardsAboveItems && <form className="job-layout" id="job-edit-form" onSubmit={submitDraft} onBlur={flushAutosave}>{jobTopSections}</form>}
           {!tabletLayout && !jobTabsAtTop && itemsPanelSection}

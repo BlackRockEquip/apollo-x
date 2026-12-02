@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type CSSProperties } from "react";
+import { useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { ChevronDown, FileText, Pencil, Plus, Printer, Trash2, UserCog, X } from "lucide-react";
 import { StatusPill } from "@/components/StatusPill";
@@ -56,6 +56,8 @@ type Props = {
    * item's detail card belongs to the Details tab, so it is drawn into this element (a portal) when one is given.
    */
   selectedSlot?: HTMLElement | null;
+  /** 2026-12-02, user request: drawn between the job tabs and the selected job's Details card (the job summary bar sits above the details). */
+  afterTabs?: ReactNode;
   /**
    * 2026-10-30, user request: an item can have its own Machinist 'Assess' / 'Final' (a blank one follows the job's). The company's
    * machinists, the Engineering field names, and the job's own two machinists (what a blank item follows).
@@ -91,7 +93,7 @@ function fmtDate(value: string | null): string {
   return Number.isNaN(date.getTime()) ? "-" : date.toLocaleDateString("en-ZA");
 }
 
-export function JobItemsPanel({ jobId, jobNumber, jobType, build, items, stepsForType, typeLabels, typeOptions, noun = "item", statusLabels, staffEtaLabel, canEdit, locked, confirm, onChanged, onError, onDeliveryNote, confirmDocuments, links, selectedId = "", onSelect, onPrintTags, virtual = false, selectedSlot, mechanics = [], machinistLabels = { strip: "Machinist 'Assess'", build: "Machinist 'Final'" }, jobMachinists = {}, onCreateMechanic, tabs = false, jobCustomerPo = null }: Props) {
+export function JobItemsPanel({ jobId, jobNumber, jobType, build, items, stepsForType, typeLabels, typeOptions, noun = "item", statusLabels, staffEtaLabel, canEdit, locked, confirm, onChanged, onError, onDeliveryNote, confirmDocuments, links, selectedId = "", onSelect, onPrintTags, virtual = false, selectedSlot, afterTabs, mechanics = [], machinistLabels = { strip: "Machinist 'Assess'", build: "Machinist 'Final'" }, jobMachinists = {}, onCreateMechanic, tabs = false, jobCustomerPo = null }: Props) {
   const [busy, setBusy] = useState<string | null>(null);
   // The id of the job just added, so the new job opens on its own tab (tabbed layout).
   const createdId = useRef<string | null>(null);
@@ -492,6 +494,7 @@ export function JobItemsPanel({ jobId, jobNumber, jobType, build, items, stepsFo
       )}
     </section>)}
 
+    {afterTabs}
     {selectedCard && (selectedSlot ? createPortal(selectedCard, selectedSlot) : selectedCard)}
     </>
   );
