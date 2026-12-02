@@ -6209,7 +6209,8 @@ export function JobWorkspace({ mode, jobId }: { mode: "create" | "detail"; jobId
           {!tabletLayout && jobTabsAtTop && (isValidElement(itemsPanelSection) ? cloneElement(itemsPanelSection as ReactElement<{ afterTabs?: ReactNode; rail?: boolean; railSlot?: HTMLElement | null }>, { afterTabs: <JobFactsStrip items={factItems} />, rail: true, railSlot }) : itemsPanelSection)}
           {!tabletLayout && !(jobTabsAtTop && isValidElement(itemsPanelSection)) && <JobFactsStrip items={factItems} />}
           {/* 2026-10-29, user request: the item list sits above the item header and the tabs (as in the item mockup), so it is on screen whatever tab is open. */}
-          {jobCardsAboveItems && <form className="job-layout" id="job-edit-form" onSubmit={submitDraft} onBlur={flushAutosave}>{jobTopSections}</form>}
+          {/* 2026-12-02, user request: in the job-list layout the tab bar (Details, Parts, ...) is first under the summary bar, so the four job-level cards move into the Details tab (below). */}
+          {jobCardsAboveItems && !railOn && <form className="job-layout" id="job-edit-form" onSubmit={submitDraft} onBlur={flushAutosave}>{jobTopSections}</form>}
           {!tabletLayout && !jobTabsAtTop && itemsPanelSection}
           {/* 2026-12-02, user request: the job title / Change status strip adds nothing beside the job list and the steps at the top, so it is gone in the job-list layout. */}
           {!tabletLayout && !railOn && itemsListOn && (
@@ -6231,7 +6232,10 @@ export function JobWorkspace({ mode, jobId }: { mode: "create" | "detail"; jobId
           {!tabletLayout && (
             <div className="jw-panel" hidden={activeTab !== "overview"}>
               {fieldLayout ? fieldOverview : jobCardsAboveItems ? (
-                <div className="job-layout">{itemDetailsSections}</div>
+                <div className="job-layout">
+                  {railOn && <form className="job-layout" id="job-edit-form" onSubmit={submitDraft} onBlur={flushAutosave}>{jobTopSections}</form>}
+                  {itemDetailsSections}
+                </div>
               ) : (
                 <form className="job-layout" id="job-edit-form" onSubmit={submitDraft} onBlur={flushAutosave}>{jobFormSections}</form>
               )}
