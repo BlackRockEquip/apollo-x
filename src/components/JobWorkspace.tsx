@@ -6282,8 +6282,6 @@ export function JobWorkspace({ mode, jobId }: { mode: "create" | "detail"; jobId
               )}
             </div>
           )}
-          </div>
-          </div>
 
 
           {partsListDialog && (() => {
@@ -7020,6 +7018,9 @@ export function JobWorkspace({ mode, jobId }: { mode: "create" | "detail"; jobId
               tenantRole === "USER" flag as every other Mechanic-only
               restriction on this page. */}
           {activeTab === "activity" && activitySection}
+          {/* end of the right-hand column of the job-list layout: every tab's content sits inside it, beside the job list */}
+          </div>
+          </div>
         </>
       )}
       {confirmDialog}
