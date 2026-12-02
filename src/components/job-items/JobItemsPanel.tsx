@@ -227,8 +227,9 @@ export function JobItemsPanel({ jobId, jobNumber, jobType, build, items, stepsFo
       <section className="detail-panel full-row ji-card ji-selected" aria-label={`Selected item ${selectedTag}`}>
         <header className="ji-card-head">
           <div>
-            <h2>Details of {selectedTag}{typesDiffer && selected && <span className="ji-type">{typeLabels[typeOf(selected)] ?? typeOf(selected)}</span>}</h2>
-            <p>The tabs below show only this {noun}. Use the status steps above, or Change status, to move it.</p>
+            <h2>{tabsMode ? selectedTag : `Details of ${selectedTag}`}{(typesDiffer || tabsMode) && selected && <span className="ji-type">{typeLabels[typeOf(selected)] ?? typeOf(selected)}</span>}</h2>
+            {/* 2026-12-02, user request: the Details table is gone from the job tabs (every field is in Edit {noun}); only the actions stay. */}
+            {!tabsMode && <p>The tabs below show only this {noun}. Use the status steps above, or Change status, to move it.</p>}
           </div>
           <div className="ji-head-right">
             {editable && mechanics.length > 0 && <button type="button" className="quiet-button" onClick={() => setReassign(reassign?.id === selected.id ? null : { id: selected.id, strip: selected.stripMechanicId ?? "", build: selected.buildMechanicId ?? "" })} aria-expanded={reassign?.id === selected.id}><UserCog size={13} /> Reassign {staff}</button>}
@@ -236,7 +237,7 @@ export function JobItemsPanel({ jobId, jobNumber, jobType, build, items, stepsFo
             {editable && tabsMode && <button type="button" className="quiet-button" disabled={items.length <= 1 || busy === selected.id} title={items.length <= 1 ? "A job needs at least one job inside it" : undefined} onClick={() => void removeItem(selected)}><Trash2 size={13} /> Remove {noun}</button>}
           </div>
         </header>
-        <div className="ji-selected-body">
+        {!tabsMode && <div className="ji-selected-body">
           <dl className="ji-dl">
             {detail("Customer PO", poOf(selected) ? `${poOf(selected)}${selected.customerPo ? "" : " (from the job)"}` : "")}
             {detail("Component model", selected.componentModel)}
@@ -264,7 +265,7 @@ export function JobItemsPanel({ jobId, jobNumber, jobType, build, items, stepsFo
             <p>{selected.conditionOnReceipt || "-"}</p>
             {links?.[selected.id] && itemLinkTotal(links[selected.id]) > 0 && <small className="ji-links-sub">On this item: {itemLinkSummary(links[selected.id])}</small>}
           </div>
-        </div>
+        </div>}
         {reassign && reassign.id === selected.id && (
           <div className="ji-reassign" role="group" aria-label={`Reassign the ${staff}s of ${selectedTag}`}>
             <p>Who works on {selectedTag}? Pick a name, or type a new one to add it. Leave a box on &quot;Same as the job&quot; and the {noun} follows the job&apos;s {staff}{jobMachinists.stripMechanicId || jobMachinists.buildMechanicId ? ` (${machinistLabels.strip}: ${mechanicName(jobMachinists.stripMechanicId) || "-"}, ${machinistLabels.build}: ${mechanicName(jobMachinists.buildMechanicId) || "-"})` : ""}.</p>

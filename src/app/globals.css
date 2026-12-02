@@ -2966,3 +2966,5 @@ button.sfv-name { cursor: pointer; }
   .ji-rail-head, .ji-rail-extra { grid-column: 1 / -1; }
 }
 @media (max-width: 640px) { .ji-edit-dialog .ji-more-grid { grid-template-columns: minmax(0, 1fr); } .ji-edit-dialog .ji-more-grid .ji-wide { grid-column: auto; } }
+/* 2026-12-02: in the job tabs the selected job's card is just its title and actions (no details table below the header). */
+.jw-multi .ji-selected > .ji-card-head { border-bottom: 0; }
