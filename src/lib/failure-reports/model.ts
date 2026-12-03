@@ -143,12 +143,102 @@ export const PHOTO_ROLE_LABELS: Record<PhotoRoleKey, string> = { cover: "Page 1 
 const perOf = (perPage: number) => Math.max(1, Math.min(4, Math.round(perPage) || 4));
 
 /** Page count: cover + page 2 + the photo pages (from the photos on the photo pages only) + findings. */
-export function reportPageCount(pagePhotoCount: number, perPage: number): number {
+// ---- photo page layout (shared by the report builder, the preview and the editor labels) ----
+// 2026-12-03: rows grow to fit long descriptions instead of cutting them off with "…"; a photo that no longer fits moves to the next page.
+const PAGE_H = 275.1667, PAGE_L = 10, PAGE_R = 190.5 - 10;
+export const PHOTO_PAGE = { top: 33, bottom: PAGE_H - 18, gap: 3.5 };
+/** Room for the bold DESCRIPTION heading above a description (8.5pt line + 4pt gap, with a little spare). */
+export const HEAD_H = 6.5;
+export const lineH = (pt: number) => pt * 0.3528 * 1.25 + 0.8;
+export function estLines(txt: string, widthMm: number, pt: number) {
+  const cpl = Math.max(10, Math.floor(widthMm / (pt * 0.185)));
+  return (txt || "").split(/\n/).reduce((n, l) => n + Math.max(1, Math.ceil(l.length / cpl)), 0);
+}
+/** Width of the photo column on a photo page. */
+export const photoColW = (perPage: number) => { const per = perOf(perPage); return per >= 4 ? 86 : per === 3 ? 100 : 112; };
+/** Left edge and width of the description beside the photo. */
+export function rowDescBox(perPage: number) { const cx = PAGE_L + photoColW(perPage) + 8; return { cx, w: PAGE_R - cx - 8 }; }
+/** Even row height for the chosen photos per page. */
+export const evenRowH = (perPage: number) => { const per = perOf(perPage); return (PHOTO_PAGE.bottom - PHOTO_PAGE.top - (per - 1) * PHOTO_PAGE.gap) / per; };
+const MIN_ROW_H = 40;
+/** Height a row needs so its description prints in full at the normal 10.5pt size. */
+export function rowNeedH(caption: string, perPage: number) {
+  const text = (caption || "").trim();
+  return text ? 8 + HEAD_H + 1 + estLines(text, rowDescBox(perPage).w, 10.5) * lineH(10.5) : 0;
+}
+export type PlannedRow = { index: number; y: number; h: number };
+/** Splits the photo-page photos into pages (up to perPage each) and gives each row a height that fits its description. One photo per page is laid out by the builder itself. */
+export function planPhotoPages(captions: string[], perPage: number): PlannedRow[][] {
+  const per = perOf(perPage);
+  if (per === 1) return captions.map((_, index) => [{ index, y: PHOTO_PAGE.top, h: PHOTO_PAGE.bottom - PHOTO_PAGE.top }]);
+  const avail = PHOTO_PAGE.bottom - PHOTO_PAGE.top, even = evenRowH(per);
+  const needs = captions.map((c) => rowNeedH(c, per));
+  const fits = (idx: number[]) => idx.reduce((t, i) => t + Math.max(MIN_ROW_H, needs[i]), 0) + (idx.length - 1) * PHOTO_PAGE.gap <= avail;
+  const pages: number[][] = [];
+  let cur: number[] = [];
+  captions.forEach((_, i) => {
+    if (cur.length && (cur.length >= per || !fits([...cur, i]))) { pages.push(cur); cur = []; }
+    cur.push(i);
+  });
+  if (cur.length) pages.push(cur);
+  return pages.map((idx, pageNo) => {
+    const room = avail - (idx.length - 1) * PHOTO_PAGE.gap;
+    const want = idx.map((i) => Math.max(even, needs[i]));
+    let hs: number[];
+    if (want.reduce((a, b) => a + b, 0) <= room) hs = want; // normal case: even rows, long ones taller
+    else if (idx.length === 1) hs = [room]; // one very long description: the whole page
+    else {
+      hs = idx.map((i) => Math.max(MIN_ROW_H, needs[i]));
+      let extra = room - hs.reduce((a, b) => a + b, 0);
+      for (let guard = 0; extra > 0.01 && guard < 10; guard++) { // share what is left among the rows that are still below even height
+        const open = hs.map((h, k) => (h < want[k] ? k : -1)).filter((k) => k >= 0);
+        if (!open.length) break;
+        const share = extra / open.length;
+        open.forEach((k) => { const add = Math.min(share, want[k] - hs[k]); hs[k] += add; extra -= add; });
+      }
+    }
+    // a page that sent its next photo on (not the last page, not full) shares the leftover space so it has no gap at the bottom
+    if (pageNo < pages.length - 1 && idx.length < per) { const left = room - hs.reduce((a, b) => a + b, 0); if (left > 0) hs = hs.map((h) => h + left / hs.length); }
+    let y = PHOTO_PAGE.top;
+    return idx.map((index, k) => { const row = { index, y, h: hs[k] }; y += hs[k] + PHOTO_PAGE.gap; return row; });
+  });
+}
+
+// ---- findings page(s) ----
+// 2026-12-03: long comments or notes flow onto an extra page instead of running past the footer.
+const FIND_TOP = 47, FIND_BOT = PAGE_H - 20, FIND_W = 170.5 - 12;
+export const findingsAvail = FIND_BOT - FIND_TOP;
+export const commentsNeedH = (text: string, pt: number) => Math.max(24, 10 + HEAD_H + estLines(text, FIND_W, pt) * lineH(pt));
+export const notesNeedH = (text: string, pt: number) => (text ? 17 + estLines(text, FIND_W, pt) * lineH(pt) : 18);
+const listCardH = (items: string[]) => 12 + 6.6 * Math.max(1, items.map((v) => (v || "").trim()).filter(Boolean).length || 3) + 4;
+/** Height of the Replace / Repair / Missing cards (two columns, Missing under the shorter one). */
+export function listsBlockH(replace: string[], repair: string[], missing: string[]) {
+  const a = listCardH(replace), b = listCardH(repair), m = listCardH(missing);
+  return b <= a ? Math.max(a, b + 5 + m) : Math.max(b, a + 5 + m);
+}
+export type FindingsPlan = { pages: Array<Array<"comments" | "lists" | "notes">>; commentsPt: number };
+export function planFindings(comments: string, notes: string, replace: string[], repair: string[], missing: string[]): FindingsPlan {
+  const com = (comments || "").trim(), nts = (notes || "").trim(), lh = listsBlockH(replace, repair, missing), A = findingsAvail;
+  const nMin = notesNeedH(nts, 8);
+  for (let pt = 11.5; pt >= 8; pt -= 0.5) if (commentsNeedH(com, pt) + 6 + lh + 6 + nMin <= A) return { pages: [["comments", "lists", "notes"]], commentsPt: pt };
+  for (let pt = 11.5; pt >= 8; pt -= 0.5) if (commentsNeedH(com, pt) + 6 + lh <= A) return { pages: [["comments", "lists"], ["notes"]], commentsPt: pt };
+  let pt = 11.5; while (pt > 7 && commentsNeedH(com, pt) > A) pt -= 0.5;
+  return { pages: lh + 6 + nMin <= A ? [["comments"], ["lists", "notes"]] : [["comments"], ["lists"], ["notes"]], commentsPt: pt };
+}
+export const findingsPageCount = (comments: string, notes: string, replace: string[], repair: string[], missing: string[]) => planFindings(comments, notes, replace, repair, missing).pages.length;
+
+/** Pages in the report: cover, page 2, the photo pages, findings. Pass the photo-page descriptions to allow for long ones. */
+export function reportPageCount(pagePhotoCount: number, perPage: number, captions?: string[]): number {
+  if (captions && captions.length === pagePhotoCount) return 3 + planPhotoPages(captions, perPage).length;
   return 3 + Math.ceil(Math.max(0, pagePhotoCount) / perOf(perPage));
 }
 
 /** Where the k-th photo on the photo pages lands (page 3 onwards). */
-export function photoPlace(k: number, perPage: number): string {
+export function photoPlace(k: number, perPage: number, captions?: string[]): string {
+  if (captions && k < captions.length) {
+    const plan = planPhotoPages(captions, perPage);
+    for (let pg = 0; pg < plan.length; pg++) { const r = plan[pg].findIndex((row) => row.index === k); if (r >= 0) return `Page ${3 + pg} · row ${r + 1}`; }
+  }
   const per = perOf(perPage);
   return `Page ${3 + Math.floor(k / per)} · row ${(k % per) + 1}`;
 }

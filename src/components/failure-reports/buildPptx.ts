@@ -4,7 +4,7 @@
 // REPAIR and MISSING). Built in the browser with PptxGenJS, loaded only when a report is made.
 
 import type { PhotoMark, ReportFields, WarrantyValue } from "@/lib/failure-reports/model";
-import { reportFileName } from "@/lib/failure-reports/model";
+import { HEAD_H, commentsNeedH, listsBlockH, notesNeedH, estLines, findingsAvail, lineH, photoColW, planFindings, planPhotoPages, reportFileName, rowDescBox, rowNeedH } from "@/lib/failure-reports/model";
 import { composite, readFile } from "./image";
 import { themeOf, type ProfileLike } from "./theme";
 
@@ -21,14 +21,9 @@ const I = (mm: number) => mm / 25.4;
 const fmtDate = (v: string) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v || ""); return m ? `${m[3]}/${m[2]}/${m[1]}` : (v || ""); };
 const shortMake = (m: string) => (/^(caterpillar|cat)$/i.test((m || "").trim()) ? "CAT" : (m || "").trim());
 
-export function estLines(txt: string, widthMm: number, pt: number) {
-  const cpl = Math.max(10, Math.floor(widthMm / (pt * 0.185)));
-  return (txt || "").split(/\n/).reduce((n, l) => n + Math.max(1, Math.ceil(l.length / cpl)), 0);
-}
-/** Picks a font size so the text fits; trims as a last resort. */
-/** Room for the bold DESCRIPTION heading above a description (8.5pt line + 4pt gap, with a little spare). */
-export const HEAD_H = 6.5;
-const lineH = (pt: number) => pt * 0.3528 * 1.25 + 0.8;
+export { estLines, HEAD_H };
+
+/** Picks a font size so the text fits; trims only if even the smallest size cannot fit. */
 export function fitDesc(text: string, wMm: number, hMm: number, maxPt: number, minPt: number) {
   const lh = lineH;
   for (let pt = maxPt; pt >= minPt; pt -= 0.5) if (estLines(text, wMm, pt) * lh(pt) <= hMm) return { pt, text };
@@ -65,9 +60,14 @@ export async function buildPptx(st: BuildInput, profile: ProfileLike, deck?: () 
   const introPh = await load(st.photos.find((p) => p.role === "intro"));
   const rest: Array<{ w: number; h: number; data: string; caption: string }> = [];
   for (const p of st.photos.filter((x) => x.role === "page")) rest.push((await load(p))!);
-  const per = st.perPage || 4;
-  const photoPages = Math.ceil(rest.length / per);
-  const TOTAL = 1 + 1 + photoPages + 1;
+  const per = Math.max(1, Math.min(4, st.perPage || 4));
+  const plan = planPhotoPages(rest.map((p) => p.caption), per);
+  const photoPages = plan.length;
+  // 2026-12-03: text is only shortened when it cannot fit even at the smallest size; the caller is told which, so nothing is cut silently.
+  const cut: string[] = [];
+  const fit = (label: string, text: string, wMm: number, hMm: number, maxPt: number, minPt: number) => { const r = fitDesc(text, wMm, hMm, maxPt, minPt); if (r.text !== text && !cut.includes(label)) cut.push(label); return r; };
+  const fplan = planFindings(f.comments || "", f.notes || "", st.replace, st.repair, st.missing);
+  const TOTAL = 1 + 1 + photoPages + fplan.pages.length;
   const mmc = [shortMake(f.make), f.model, f.component].filter(Boolean).join(" ");
   const jobline = [job ? `Job ${job}` : "", mmc].filter(Boolean).join("  ·  ");
 
@@ -122,10 +122,10 @@ export async function buildPptx(st: BuildInput, profile: ProfileLike, deck?: () 
     rect(s, x - 1, y - 1, w + 2, h + 2, C.WHITE, C.LINE); img(s, p.data, x, y, w, h); rect(s, x, y + h - 1.2, w, 1.2, C.GOLD);
     return y + h + 1;
   }
-  function framedWithDesc(s: Slide, p: { w: number; h: number; data: string; caption: string }, sx: number, sy: number, sw: number, sh: number, maxImgH = Infinity, maxDescH = 42) {
+  function framedWithDesc(s: Slide, p: { w: number; h: number; data: string; caption: string }, sx: number, sy: number, sw: number, sh: number, maxImgH = Infinity, maxDescH = 42, label = "Photo description") {
     const text = (p.caption || "").trim(), dh = underDesc(text, sw, maxDescH);
     const bottom = framed(s, p, sx, sy, sw, Math.min(maxImgH, sh - (dh ? dh + 4 : 0)));
-    if (dh) { const fd = fitDesc(text, sw - 10, dh - 6 - HEAD_H, 10.5, 8); descBox(s, sx, bottom + 3, sw, dh, fd.text, fd.pt); }
+    if (dh) { const fd = fit(label, text, sw - 10, dh - 6 - HEAD_H, 10.5, 7); descBox(s, sx, bottom + 3, sw, dh, fd.text, fd.pt); }
   }
   function woBlock(s: Slide, x: number, y: number, w: number, h: number, fill: string, label: string, size: number, bold: boolean, color: string, name: string) {
     s.addText(label, { shape: pptx.ShapeType.rect, x: I(x), y: I(y), w: I(w), h: I(h), fill: { color: fill }, line: { color: C.LINE, width: 0.75 }, fontFace: FONT, fontSize: size, bold, color, align: "center", valign: "middle", margin: [0, 2, 0, 2], objectName: name });
@@ -155,58 +155,64 @@ export async function buildPptx(st: BuildInput, profile: ProfileLike, deck?: () 
   if (showDet) txt(s, L, detY, CW, detH, [run(det1, { size: 7.5, bold: true, color: C.TITLE, br: true }), run(det2, { size: 7, color: C.GREY })], { align: "center", valign: "middle" });
   // 2026-11-26, user: "Can the cover image be a little smaller?" - the photo is at most 105 mm high (was up to ~140 mm), centred.
   const coverTop = showDet ? detY + detH + 1.8 : tableEnd + 6;
-  if (cover) framedWithDesc(s, cover, L, coverTop, CW, PH - 20 - coverTop, 105);
+  if (cover) framedWithDesc(s, cover, L, coverTop, CW, PH - 20 - coverTop, 105, Math.max(42, PH - 20 - coverTop - 30), "Page 1 photo description");
 
   // ---- page 2 intro ----
   s = pptx.addSlide(); s.background = { color: "FFFFFF" };
   chrome(s, 2, "Component Photo Report", true);
   pageTitle(s, "COMPONENT PHOTO REPORT");
   const intro = (f.intro || "").trim();
-  const ih = intro ? Math.max(28, estLines(intro, CW - 12, 13) * 6.2 + 10) : 0;
+  const introCap = introPh ? (PH - 20 - 47) * 0.5 : PH - 20 - 47;
+  const introFit = intro ? fit("Opening remark (page 2)", intro, CW - 12, introCap - 10, 13, 7) : { pt: 13, text: "" };
+  const ih = intro ? Math.min(introCap, Math.max(28, estLines(introFit.text, CW - 12, introFit.pt) * lineH(introFit.pt) + 10)) : 0;
   if (intro) {
     rect(s, L, 47, CW, ih, C.LIGHT); rect(s, L, 47, 1.5, ih, C.GOLD);
-    txt(s, L + 7, 47, CW - 12, ih, intro.split(/\n/).map((l, k, a) => run(l, { size: 13, color: C.INK, br: k < a.length - 1 })), { valign: "middle" });
+    txt(s, L + 7, 47, CW - 12, ih, introFit.text.split(/\n/).map((l, k, a) => run(l, { size: introFit.pt, color: C.INK, br: k < a.length - 1 })), { valign: "middle" });
   }
-  if (introPh) { const top = intro ? 47 + ih + 5 : 46; framedWithDesc(s, introPh, L, top, CW, PH - 20 - top, Infinity, Math.max(42, (PH - 20 - top) * 0.5)); }
+  if (introPh) { const top = intro ? 47 + ih + 5 : 46; framedWithDesc(s, introPh, L, top, CW, PH - 20 - top, Infinity, Math.max(42, PH - 20 - top - 30), "Page 2 photo description"); }
 
   // ---- photo pages ----
-  const TOP = 33, BOT = PH - 18, GAP = 3.5, CH = (BOT - TOP - (per - 1) * GAP) / per;
-  const SW = per >= 4 ? 86 : per === 3 ? 100 : 112;
+  const SW = photoColW(per), DB = rowDescBox(per);
   for (let pg = 0; pg < photoPages; pg++) {
     s = pptx.addSlide(); s.background = { color: "FFFFFF" };
     chrome(s, 3 + pg, "Component Photo Report", true);
-    rest.slice(pg * per, pg * per + per).forEach((p, r) => {
-      const y = TOP + r * (CH + GAP);
+    plan[pg].forEach(({ index, y, h: CH }) => {
+      const p = rest[index];
       const text = (p.caption || "").trim();
-      if (per !== 1) { rect(s, L, y, CW, CH, C.WHITE, C.LINE); rect(s, L, y, 1.5, CH, C.GOLD); }
-      if (per === 1) { // one big photo, description directly under it; card hugs the content
-        const dh = text ? Math.min(60, Math.max(18, 6 + HEAD_H + 1 + descNeedH(text, CW - 18, 11))) : 0;
+      if (per === 1 || (plan[pg].length === 1 && rowNeedH(text, per) > CH)) { // one big photo, description directly under it (also used for a description too long to sit beside the photo); card hugs the content. The photo shrinks for a long description.
+        const dh = text ? Math.min(CH - 6 - 3 - 60, Math.max(18, 6 + HEAD_H + 1 + descNeedH(text, CW - 18, 11))) : 0;
         const sx = L + 4, sy = y + 3, sw = CW - 7, maxH = CH - 6 - (dh ? dh + 3 : 0);
         const [w, h] = fitIn(p.w, p.h, sw, maxH), cardH = 3 + h + (dh ? 3 + dh : 0) + 3;
         rect(s, L, y, CW, cardH, C.WHITE, C.LINE); rect(s, L, y, 1.5, cardH, C.GOLD);
         rect(s, sx, sy, sw, h, C.LIGHT); img(s, p.data, sx + (sw - w) / 2, sy, w, h);
-        if (dh) { const yy = sy + h + 3; rect(s, sx, yy, sw, 0.265, C.LINE); const fd = fitDesc(text, sw - 8, dh - 4 - HEAD_H, 11, 8); txt(s, sx + 4, yy + 3, sw - 8, dh - 4, descRuns(fd.text, fd.pt)); }
+        if (dh) { const yy = sy + h + 3; rect(s, sx, yy, sw, 0.265, C.LINE); const fd = fit(`Photo ${index + 1} description`, text, sw - 8, dh - 4 - HEAD_H, 11, 7); txt(s, sx + 4, yy + 3, sw - 8, dh - 4, descRuns(fd.text, fd.pt)); }
         return;
       }
+      rect(s, L, y, CW, CH, C.WHITE, C.LINE); rect(s, L, y, 1.5, CH, C.GOLD);
+      // the photo stays a sensible size in a tall row (no taller than an even row would allow, or the photo's own shape)
       const sx = L + 4, sy = y + 2.5, sh = CH - 5; rect(s, sx, sy, SW, sh, C.LIGHT);
       const [w, h] = fitIn(p.w, p.h, SW, sh); img(s, p.data, sx + (SW - w) / 2, sy + (sh - h) / 2, w, h);
       if (!text) return; // no description: leave the space clean (no heading or divider)
-      const cx = L + SW + 8; rect(s, cx, y + 4, 0.265, CH - 8, C.LINE);
-      const fd = fitDesc(text, R - cx - 8, CH - 8 - HEAD_H, 10.5, 8);
-      txt(s, cx + 4, y + 4, R - cx - 8, CH - 8, descRuns(fd.text, fd.pt));
+      const cx = DB.cx; rect(s, cx, y + 4, 0.265, CH - 8, C.LINE);
+      const fd = fit(`Photo ${index + 1} description`, text, DB.w, CH - 8 - HEAD_H, 10.5, 7);
+      txt(s, cx + 4, y + 4, DB.w, CH - 8, descRuns(fd.text, fd.pt));
     });
   }
 
   // ---- findings ----
-  s = pptx.addSlide(); s.background = { color: "FFFFFF" };
-  chrome(s, TOTAL, "Findings", true);
-  pageTitle(s, "FINDINGS");
+  // 2026-12-03: comments, the lists and the notes flow onto an extra page when they do not fit on one.
+  const fStart = TOTAL - fplan.pages.length + 1;
+  const findingsSlide = (k: number) => { const sl = pptx.addSlide(); sl.background = { color: "FFFFFF" }; chrome(sl, fStart + k, "Findings", true); s = sl; pageTitle(sl, k ? "FINDINGS (CONTINUED)" : "FINDINGS"); };
   const com = (f.comments || "").trim();
-  const ch = Math.max(com.length > 160 ? 32 : 24, estLines(com, CW - 12, 11.5) * 5.0 + 10);
-  rect(s, L, 47, CW, ch, C.LIGHT); rect(s, L, 47, 1.5, ch, C.GOLD);
-  const cr = [run("COMMENTS", { size: 8.5, bold: true, color: C.GOLDDK, space: 4, br: true })];
-  const cl = com.split(/\n/); cl.forEach((l, k) => cr.push(run(l, { size: 11.5, color: C.INK, br: k < cl.length - 1 })));
-  txt(s, L + 7, 47, CW - 12, ch, cr, { valign: "middle" });
+  function commentsBlock(y: number, maxH: number) {
+    const fd = fit("Comments", com, CW - 12, maxH - 10 - HEAD_H, fplan.commentsPt, 7);
+    const ch = Math.min(maxH, commentsNeedH(fd.text, fd.pt));
+    rect(s, L, y, CW, ch, C.LIGHT); rect(s, L, y, 1.5, ch, C.GOLD);
+    const cr = [run("COMMENTS", { size: 8.5, bold: true, color: C.GOLDDK, space: 4, br: true })];
+    const cl = fd.text.split(/\n/); cl.forEach((l, k) => cr.push(run(l, { size: fd.pt, color: C.INK, br: k < cl.length - 1 })));
+    txt(s, L + 7, y, CW - 12, ch, cr, { valign: "middle" });
+    return ch;
+  }
   function listCard(x: number, y: number, w: number, title: string, items: string[], dry?: boolean) {
     let disp = items.map((v) => (v || "").trim()).filter(Boolean); if (!disp.length) disp = ["", "", ""];
     const step = 6.6; const h0 = (n: number) => 12 + step * n + 4;
@@ -221,29 +227,42 @@ export async function buildPptx(st: BuildInput, profile: ProfileLike, deck?: () 
     });
     return h;
   }
-  const CWH = (CW - 4) / 2, y0 = 47 + ch + 6, xR = L + CWH + 4;
-  const hRep = listCard(L, y0, CWH, "REPLACE", st.replace, true), hRp = listCard(xR, y0, CWH, "REPAIR", st.repair, true);
-  listCard(L, y0, CWH, "REPLACE", st.replace); listCard(xR, y0, CWH, "REPAIR", st.repair);
-  const hMiss = listCard(L, y0, CWH, "MISSING", st.missing, true);
-  if (hRp <= hRep) listCard(xR, y0 + hRp + 5, CWH, "MISSING", st.missing); else listCard(L, y0 + hRep + 5, CWH, "MISSING", st.missing);
+  const CWH = (CW - 4) / 2;
+  function listsBlock(y0: number) {
+    const xR = L + CWH + 4;
+    const hRep = listCard(L, y0, CWH, "REPLACE", st.replace, true), hRp = listCard(xR, y0, CWH, "REPAIR", st.repair, true);
+    listCard(L, y0, CWH, "REPLACE", st.replace); listCard(xR, y0, CWH, "REPAIR", st.repair);
+    const hMiss = listCard(L, y0, CWH, "MISSING", st.missing, true);
+    if (hRp <= hRep) listCard(xR, y0 + hRp + 5, CWH, "MISSING", st.missing); else listCard(L, y0 + hRep + 5, CWH, "MISSING", st.missing);
+    return hRp <= hRep ? Math.max(hRep, hRp + 5 + hMiss) : Math.max(hRp, hRep + 5 + hMiss);
+  }
   // 2026-11-26, user: "on the last page, add a note section that a user can fill in". Notes typed on the report are printed;
   // with none, the box is ruled so notes can be written in by hand. It fills the rest of the page.
-  const listsEnd = y0 + (hRp <= hRep ? Math.max(hRep, hRp + 5 + hMiss) : Math.max(hRp, hRep + 5 + hMiss));
   const notes = (f.notes || "").trim();
-  const ny = listsEnd + 6, nyEnd = PH - 20;
-  if (nyEnd - ny >= 18) {
+  function notesBlock(ny: number) {
+    const nyEnd = PH - 20;
+    if (nyEnd - ny < 18) return;
     const nh = nyEnd - ny;
     rect(s, L, ny, CW, nh, C.WHITE, C.LINE); rect(s, L, ny, CW, 10, C.NAVY);
     txt(s, L + 5, ny, CW - 10, 10, [run("NOTES", { size: 11, bold: true, color: C.ON_DARK })], { valign: "middle" });
     rect(s, L, ny + 10, CW, 0.9, C.GOLD);
     if (notes) {
-      const fd = fitDesc(notes, CW - 12, nh - 16, 11, 8);
+      const fd = fit("Notes", notes, CW - 12, nh - 17, 11, 7);
       const nl = fd.text.split(/\n/);
       txt(s, L + 6, ny + 14, CW - 12, nh - 17, nl.map((l, k) => run(l, { size: fd.pt, color: C.INK, br: k < nl.length - 1 })));
     } else {
       for (let yy = ny + 19; yy < ny + nh - 3; yy += 7.5) rect(s, L + 5, yy, CW - 10, 0.265, C.LINE);
     }
   }
-  return { pptx, fileName: reportFileName(job), pages: TOTAL };
+  fplan.pages.forEach((blocks, k) => {
+    findingsSlide(k);
+    let y = 47;
+    for (const b of blocks) {
+      if (b === "comments") { const rest = blocks.filter((x) => x !== "comments"); const others = rest.includes("lists") ? 6 + listsBlockH(st.replace, st.repair, st.missing) : 0; y += commentsBlock(y, findingsAvail - others - (rest.includes("notes") ? 6 + notesNeedH(notes, 8) : 0)) + 6; }
+      else if (b === "lists") y += listsBlock(y) + 6;
+      else notesBlock(y);
+    }
+  });
+  return { pptx, fileName: reportFileName(job), pages: TOTAL, cut };
 }
 /* eslint-enable @typescript-eslint/no-explicit-any */

@@ -338,7 +338,7 @@ export async function recordFailureReportCreated(ctx: RequestContext, id: string
     savedToJob = { attachmentId: attachment.id, fileName: attachment.fileName };
   }
   const row = await prisma.failureReport.update({ where: { id }, data: { timesCreated: { increment: 1 }, lastCreatedAt: new Date(), updatedById: ctx.userId }, include: reportInclude });
-  await recordAudit(ctx, { source: "UI", module: MODULE, entityType: "FailureReport", entityId: id, action: "UPDATE", afterData: { created: input.fileName, savedToJob: !!savedToJob, pages: reportPageCount(row.photos.filter((p) => p.role !== "cover" && p.role !== "intro").length, row.perPage) } as Prisma.InputJsonValue });
+  await recordAudit(ctx, { source: "UI", module: MODULE, entityType: "FailureReport", entityId: id, action: "UPDATE", afterData: { created: input.fileName, savedToJob: !!savedToJob, pages: (() => { const pp = row.photos.filter((p) => p.role !== "cover" && p.role !== "intro"); return reportPageCount(pp.length, row.perPage, pp.map((p) => p.caption ?? "")); })() } as Prisma.InputJsonValue });
   return { report: reportView(row), savedToJob };
 }
 

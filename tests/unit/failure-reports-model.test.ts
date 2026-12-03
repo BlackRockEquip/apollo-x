@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  JOB_FIELD_KEYS, blankFields, editedJobFields, jobToFields, normaliseFields, normaliseMarks, photoPlace, refreshFromJob, reportFileName, reportPageCount,
+  JOB_FIELD_KEYS, PHOTO_PAGE, findingsPageCount, planPhotoPages, blankFields, editedJobFields, jobToFields, normaliseFields, normaliseMarks, photoPlace, refreshFromJob, reportFileName, reportPageCount,
   type JobSource,
 } from "@/lib/failure-reports/model";
 import { buildJobTabs } from "@/components/job-screen/job-tabs";
@@ -152,4 +152,31 @@ describe("module wiring", () => {
     expect(buildJobTabs(input).map((t) => t.key)).not.toContain("failure");
     expect(buildJobTabs({ ...input, showTesting: true, showFailureReports: true }).map((t) => t.key)).toEqual(["overview", "testing", "failure", "attachments"]);
   });
+
+  describe("long descriptions (2026-12-03)", () => {
+    const long = "The circlip was found to be incorrectly installed, as evidenced by the exposed retaining groove on the ring gear. ".repeat(4);
+    it("keeps even rows when the descriptions are short", () => {
+      const plan = planPhotoPages(["a", "b", "c", "d", "e"], 4);
+      expect(plan.map((p) => p.length)).toEqual([4, 1]);
+      expect(new Set(plan[0].map((r) => r.h.toFixed(2))).size).toBe(1);
+    });
+    it("gives a long description a taller row and never runs past the page", () => {
+      const plan = planPhotoPages(["short", long, "short", "short", "short"], 4);
+      for (const page of plan) { const last = page[page.length - 1]; expect(last.y + last.h).toBeLessThanOrEqual(PHOTO_PAGE.bottom + 0.01); }
+      const row = plan.flat().find((r) => r.index === 1)!;
+      expect(row.h).toBeGreaterThan(plan.flat().find((r) => r.index === 0)!.h);
+      expect(plan.flat().map((r) => r.index)).toEqual([0, 1, 2, 3, 4]);
+    });
+    it("labels and page count follow the plan", () => {
+      const caps = [long, long, long, "x"];
+      const pages = planPhotoPages(caps, 4).length;
+      expect(reportPageCount(4, 4, caps)).toBe(3 + pages);
+      expect(photoPlace(3, 4, caps)).toBe(`Page ${2 + pages} · row ${planPhotoPages(caps, 4)[pages - 1].length}`);
+    });
+    it("moves notes to their own page when comments are very long", () => {
+      expect(findingsPageCount("short", "", [], [], [])).toBe(1);
+      expect(findingsPageCount("worn ".repeat(1000), "worn ".repeat(1000), [], [], [])).toBeGreaterThan(1);
+    });
+  });
 });
+

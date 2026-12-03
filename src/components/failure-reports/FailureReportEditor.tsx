@@ -7,7 +7,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties }
 import { ArrowDown, ArrowLeft, ArrowUp, Copy, Eye, FileDown, ImageUp, Link2, Loader2, PenLine, RefreshCw, Trash2, Unlink } from "lucide-react";
 import { useConfirmDialog } from "@/components/ConfirmDialog";
 import {
-  DESC_HEADING_DEFAULT, FIELD_LABELS, JOB_FIELD_KEYS, photoPlace, reportPageCount, type FieldKey, type PhotoRoleKey, type JobFieldKey, type ListKey, type ReportFields, type WarrantyValue,
+  DESC_HEADING_DEFAULT, FIELD_LABELS, JOB_FIELD_KEYS, findingsPageCount, photoPlace, reportPageCount, type FieldKey, type PhotoRoleKey, type JobFieldKey, type ListKey, type ReportFields, type WarrantyValue,
 } from "@/lib/failure-reports/model";
 import { buildPptx, type BuildInput } from "./buildPptx";
 import { PrintPreview } from "./PrintPreview";
@@ -129,7 +129,8 @@ export function FailureReportEditor({ initial, canEdit, canOpenJob }: { initial:
   const coverPhoto = photos.find((p) => p.role === "cover") ?? null;
   const introPhoto = photos.find((p) => p.role === "intro") ?? null;
   const pagePhotos = photos.filter((p) => p.role === "page");
-  const pages = reportPageCount(pagePhotos.length, perPage);
+  const pageCaptions = pagePhotos.map((p) => p.caption);
+  const pages = reportPageCount(pagePhotos.length, perPage, pageCaptions) - 1 + findingsPageCount(fields.comments, fields.notes, lists.replace, lists.repair, lists.missing);
   const fromJob = report.jobValues;
   const isFromJob = (key: FieldKey) => !!report.jobId && !!fromJob && (JOB_FIELD_KEYS as readonly string[]).includes(key) && (fromJob[key as JobFieldKey] ?? "") !== "" && fields[key].trim() === fromJob[key as JobFieldKey];
   const isEditedFromJob = (key: FieldKey) => !!report.jobId && !!fromJob && (JOB_FIELD_KEYS as readonly string[]).includes(key) && (fromJob[key as JobFieldKey] ?? "") !== "" && fields[key].trim() !== fromJob[key as JobFieldKey];
@@ -305,7 +306,9 @@ export function FailureReportEditor({ initial, canEdit, canOpenJob }: { initial:
         setReport((cur) => ({ ...cur, timesCreated: r.report.timesCreated, lastCreatedAt: r.report.lastCreatedAt }));
         note = r.savedToJob ? ` A copy is saved in job ${report.jobLabel}'s files as ${r.savedToJob.fileName}.` : "";
       } catch (e) { note = ` (${e instanceof Error ? e.message : "The copy for the job could not be saved."})`; }
-      setMessage({ tone: "ok", text: `Created ${built.fileName} (${built.pages} pages) - check your Downloads folder.${note}` });
+      setMessage(built.cut.length
+        ? { tone: "err", text: `Created ${built.fileName} (${built.pages} pages), but some text was too long to print in full and is cut off: ${built.cut.join(", ")}. Shorten it and create the report again.${note}` }
+        : { tone: "ok", text: `Created ${built.fileName} (${built.pages} pages) - check your Downloads folder.${note}` });
     } catch (e) {
       console.error(e);
       setMessage({ tone: "err", text: `Something went wrong building the report: ${e instanceof Error ? e.message : String(e)}` });
@@ -496,7 +499,7 @@ export function FailureReportEditor({ initial, canEdit, canOpenJob }: { initial:
                     {canEdit && <span className="mark">➜ Mark damage</span>}
                   </button>
                   <label className="fr-field">
-                    <span>{descHeading ? descHeading.charAt(0) + descHeading.slice(1).toLowerCase() : "Description"} <span className="where">{photoPlace(i, perPage)} · prints beside the photo</span></span>
+                    <span>{descHeading ? descHeading.charAt(0) + descHeading.slice(1).toLowerCase() : "Description"} <span className="where">{photoPlace(i, perPage, pageCaptions)} · prints beside the photo</span></span>
                     <textarea value={p.caption} disabled={readOnly} onChange={(e) => setCaption(p, e.target.value)} placeholder="Describe this photo, e.g. Yoke sealing area worn. To be repaired." />
                   </label>
                   {canEdit && (

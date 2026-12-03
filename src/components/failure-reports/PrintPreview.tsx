@@ -103,14 +103,15 @@ function renderItem(it: Item, i: number): ReactNode {
 export function PrintPreview({ input, profile, onClose, onCreate }: { input: BuildInput; profile: ProfileLike; onClose: () => void; onCreate?: () => void }) {
   const [slides, setSlides] = useState<Slide[] | null>(null);
   const [error, setError] = useState("");
+  const [cut, setCut] = useState<string[]>([]);
 
   useEffect(() => {
     let live = true;
     (async () => {
       try {
         const rec = recorder();
-        await buildPptx(input, profile, () => rec);
-        if (live) setSlides(rec.slides);
+        const built = await buildPptx(input, profile, () => rec);
+        if (live) { setSlides(rec.slides); setCut(built.cut); }
       } catch (e) { if (live) setError(e instanceof Error ? e.message : String(e)); }
     })();
     return () => { live = false; };
@@ -133,6 +134,7 @@ export function PrintPreview({ input, profile, onClose, onCreate }: { input: Bui
           {onCreate && <button type="button" className="gold-button" onClick={onCreate}>Create Report</button>}
           <button type="button" className="fr-icon-btn" aria-label="Close preview" onClick={onClose}><X size={15} /></button>
         </div>
+        {cut.length > 0 && <div className="inline-error fr-noprint">Too long to print in full, so the end is cut off: {cut.join(", ")}. Shorten {cut.length > 1 ? "them" : "it"} and check the preview again.</div>}
         {error && <div className="inline-error fr-noprint">Could not draw the preview: {error}</div>}
         {!slides && !error && <div className="table-state fr-noprint"><Loader2 className="spin" size={18} /> Laying out the pages…</div>}
         {slides && (
