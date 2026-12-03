@@ -26,14 +26,17 @@ export function estLines(txt: string, widthMm: number, pt: number) {
   return (txt || "").split(/\n/).reduce((n, l) => n + Math.max(1, Math.ceil(l.length / cpl)), 0);
 }
 /** Picks a font size so the text fits; trims as a last resort. */
+/** Room for the bold DESCRIPTION heading above a description (8.5pt line + 4pt gap, with a little spare). */
+export const HEAD_H = 6.5;
+const lineH = (pt: number) => pt * 0.3528 * 1.25 + 0.8;
 export function fitDesc(text: string, wMm: number, hMm: number, maxPt: number, minPt: number) {
-  const lh = (pt: number) => pt * 0.3528 * 1.22 + 0.7;
+  const lh = lineH;
   for (let pt = maxPt; pt >= minPt; pt -= 0.5) if (estLines(text, wMm, pt) * lh(pt) <= hMm) return { pt, text };
   let t = text;
   while (t.length > 10 && estLines(t + "…", wMm, minPt) * lh(minPt) > hMm) t = t.slice(0, Math.floor(t.length * 0.92));
   return { pt: minPt, text: t === text ? t : t.replace(/\s+\S*$/, "") + "…" };
 }
-const descNeedH = (text: string, wMm: number, pt: number) => estLines(text, wMm, pt) * (pt * 0.3528 * 1.22 + 0.7);
+const descNeedH = (text: string, wMm: number, pt: number) => estLines(text, wMm, pt) * lineH(pt);
 
 async function photoData(p: BuildPhoto): Promise<string> {
   if (p.marks.length) return composite(p.src, p.w, p.h, p.marks);
@@ -82,7 +85,7 @@ export async function buildPptx(st: BuildInput, profile: ProfileLike, deck?: () 
     return [run(HEAD, { size: 8.5, bold: true, color: C.GOLDDK, space: 4, br: true }), ...ls.map((l, k) => run(l, { size: pt, color: C.INK, space: 2, br: k < ls.length - 1 }))];
   };
   function descBox(s: Slide, x: number, y: number, w: number, h: number, text: string, pt: number) { rect(s, x, y, w, h, C.LIGHT); rect(s, x, y, 1.5, h, C.GOLD); txt(s, x + 6, y + 3, w - 10, h - 6, descRuns(text, pt)); }
-  function underDesc(text: string, w: number) { if (!text) return 0; return Math.min(42, Math.max(16, 6 + 4.5 + descNeedH(text, w - 10, 10.5))); }
+  function underDesc(text: string, w: number, maxH = 42) { if (!text) return 0; return Math.min(maxH, Math.max(16, 6 + HEAD_H + 1 + descNeedH(text, w - 10, 10.5))); }
   const fitIn = (iw: number, ih: number, sw: number, sh: number) => { const s = Math.min(sw / iw, sh / ih); return [iw * s, ih * s]; };
   const img = (s: Slide, data: string, x: number, y: number, w: number, h: number) => s.addImage({ data, x: I(x), y: I(y), w: I(w), h: I(h) });
 
@@ -119,10 +122,10 @@ export async function buildPptx(st: BuildInput, profile: ProfileLike, deck?: () 
     rect(s, x - 1, y - 1, w + 2, h + 2, C.WHITE, C.LINE); img(s, p.data, x, y, w, h); rect(s, x, y + h - 1.2, w, 1.2, C.GOLD);
     return y + h + 1;
   }
-  function framedWithDesc(s: Slide, p: { w: number; h: number; data: string; caption: string }, sx: number, sy: number, sw: number, sh: number, maxImgH = Infinity) {
-    const text = (p.caption || "").trim(), dh = underDesc(text, sw);
+  function framedWithDesc(s: Slide, p: { w: number; h: number; data: string; caption: string }, sx: number, sy: number, sw: number, sh: number, maxImgH = Infinity, maxDescH = 42) {
+    const text = (p.caption || "").trim(), dh = underDesc(text, sw, maxDescH);
     const bottom = framed(s, p, sx, sy, sw, Math.min(maxImgH, sh - (dh ? dh + 4 : 0)));
-    if (dh) { const fd = fitDesc(text, sw - 10, dh - 6 - 4.5, 10.5, 8); descBox(s, sx, bottom + 3, sw, dh, fd.text, fd.pt); }
+    if (dh) { const fd = fitDesc(text, sw - 10, dh - 6 - HEAD_H, 10.5, 8); descBox(s, sx, bottom + 3, sw, dh, fd.text, fd.pt); }
   }
   function woBlock(s: Slide, x: number, y: number, w: number, h: number, fill: string, label: string, size: number, bold: boolean, color: string, name: string) {
     s.addText(label, { shape: pptx.ShapeType.rect, x: I(x), y: I(y), w: I(w), h: I(h), fill: { color: fill }, line: { color: C.LINE, width: 0.75 }, fontFace: FONT, fontSize: size, bold, color, align: "center", valign: "middle", margin: [0, 2, 0, 2], objectName: name });
@@ -164,7 +167,7 @@ export async function buildPptx(st: BuildInput, profile: ProfileLike, deck?: () 
     rect(s, L, 47, CW, ih, C.LIGHT); rect(s, L, 47, 1.5, ih, C.GOLD);
     txt(s, L + 7, 47, CW - 12, ih, intro.split(/\n/).map((l, k, a) => run(l, { size: 13, color: C.INK, br: k < a.length - 1 })), { valign: "middle" });
   }
-  if (introPh) { const top = intro ? 47 + ih + 5 : 46; framedWithDesc(s, introPh, L, top, CW, PH - 20 - top); }
+  if (introPh) { const top = intro ? 47 + ih + 5 : 46; framedWithDesc(s, introPh, L, top, CW, PH - 20 - top, Infinity, Math.max(42, (PH - 20 - top) * 0.5)); }
 
   // ---- photo pages ----
   const TOP = 33, BOT = PH - 18, GAP = 3.5, CH = (BOT - TOP - (per - 1) * GAP) / per;
@@ -177,19 +180,19 @@ export async function buildPptx(st: BuildInput, profile: ProfileLike, deck?: () 
       const text = (p.caption || "").trim();
       if (per !== 1) { rect(s, L, y, CW, CH, C.WHITE, C.LINE); rect(s, L, y, 1.5, CH, C.GOLD); }
       if (per === 1) { // one big photo, description directly under it; card hugs the content
-        const dh = text ? Math.min(60, Math.max(18, 6 + 4.5 + descNeedH(text, CW - 18, 11))) : 0;
+        const dh = text ? Math.min(60, Math.max(18, 6 + HEAD_H + 1 + descNeedH(text, CW - 18, 11))) : 0;
         const sx = L + 4, sy = y + 3, sw = CW - 7, maxH = CH - 6 - (dh ? dh + 3 : 0);
         const [w, h] = fitIn(p.w, p.h, sw, maxH), cardH = 3 + h + (dh ? 3 + dh : 0) + 3;
         rect(s, L, y, CW, cardH, C.WHITE, C.LINE); rect(s, L, y, 1.5, cardH, C.GOLD);
         rect(s, sx, sy, sw, h, C.LIGHT); img(s, p.data, sx + (sw - w) / 2, sy, w, h);
-        if (dh) { const yy = sy + h + 3; rect(s, sx, yy, sw, 0.265, C.LINE); const fd = fitDesc(text, sw - 8, dh - 4 - 4.5, 11, 8); txt(s, sx + 4, yy + 3, sw - 8, dh - 4, descRuns(fd.text, fd.pt)); }
+        if (dh) { const yy = sy + h + 3; rect(s, sx, yy, sw, 0.265, C.LINE); const fd = fitDesc(text, sw - 8, dh - 4 - HEAD_H, 11, 8); txt(s, sx + 4, yy + 3, sw - 8, dh - 4, descRuns(fd.text, fd.pt)); }
         return;
       }
       const sx = L + 4, sy = y + 2.5, sh = CH - 5; rect(s, sx, sy, SW, sh, C.LIGHT);
       const [w, h] = fitIn(p.w, p.h, SW, sh); img(s, p.data, sx + (SW - w) / 2, sy + (sh - h) / 2, w, h);
       if (!text) return; // no description: leave the space clean (no heading or divider)
       const cx = L + SW + 8; rect(s, cx, y + 4, 0.265, CH - 8, C.LINE);
-      const fd = fitDesc(text, R - cx - 8, CH - 8 - 4.5, 10.5, 8);
+      const fd = fitDesc(text, R - cx - 8, CH - 8 - HEAD_H, 10.5, 8);
       txt(s, cx + 4, y + 4, R - cx - 8, CH - 8, descRuns(fd.text, fd.pt));
     });
   }

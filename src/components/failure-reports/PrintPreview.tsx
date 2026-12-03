@@ -62,7 +62,8 @@ function TextBlock({ t, o }: { t: any; o: any }) {
   return (
     <div style={style}>
       {paragraphs(runsOf(t, o)).map((p, i) => (
-        <div key={i} style={{ marginBottom: `${p.after}pt` }}>
+        // The line's own size sets its height: otherwise the page's 16px default font makes every line taller than in PowerPoint and the last line is cut off.
+        <div key={i} style={{ marginBottom: `${p.after}pt`, fontSize: `${Math.max(...p.runs.map((r) => r.options?.fontSize || o.fontSize || 10))}pt`, lineHeight: 1.18 }}>
           {p.runs.map((r, j) => <span key={j} style={{ fontSize: `${r.options?.fontSize || o.fontSize || 10}pt`, fontWeight: r.options?.bold ? 700 : 400, color: `#${r.options?.color || o.color || "1F2937"}` }}>{r.text || "​"}</span>)}
         </div>
       ))}
