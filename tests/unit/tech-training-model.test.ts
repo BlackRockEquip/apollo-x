@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import {
+import { isJunkCatPage,
   attemptsLeft, certificateNumber, chaptersOf, checkSaIdNumber, courseCodeOk, csvCell, diffLessons, estimateMinutes, formatElapsed, formatSeconds, heartbeatSeconds,
   htmlToSections, isCorrect, lessonsFromPrototype, lessonsFromSections, markQuiz, maskIdNumber, matrixCell, nextCardBox, nextRevisionNumber, normalisePrototypeText, revisionLabel,
   sectionsFromPlainText, splitIntoPages, toCsv, troubleQuestions, wordDiff, workingDaysBetween, type DraftLesson, type PrototypeCourse,
@@ -152,8 +152,10 @@ describe("Tech Training: imports", () => {
     const all = courses.map((c) => lessonsFromPrototype(c));
     const original = all.slice(0, 7);
     expect(original.reduce((n, ls) => n + ls.length, 0)).toBe(187);
-    expect(original.reduce((n, ls) => n + ls.reduce((m, l) => m + l.pages.length, 0), 0)).toBe(1681);
+    expect(original.reduce((n, ls) => n + ls.reduce((m, l) => m + l.pages.length, 0), 0)).toBe(1658);
     for (const ls of all) expect(new Set(ls.map((l) => l.stableKey)).size).toBe(ls.length);
+    // No page of mixed characters left by the CD import, in any course.
+    expect(all.flatMap((ls) => ls.flatMap((l) => l.pages.filter(isJunkCatPage).map((p) => `${l.stableKey}: ${p.slice(0, 30)}`)))).toEqual([]);
     const electrical = courses.filter((c) => c.id.startsWith("elec-"));
     expect(electrical.map((c) => c.group)).toEqual(["Electrical", "Electrical", "Electrical", "Electrical"]);
     for (const c of electrical) {
@@ -233,6 +235,12 @@ describe("per-employee course access", () => {
     expect([...open.only!].sort()).toEqual(["a", "assigned", "b", "req"]);
     expect(courseIsOpen(open, "c")).toBe(false);
     expect(courseIsOpen(open, "req")).toBe(true);
+  });
+  it("spots pages of mixed characters left by the CD import, and nothing else", async () => {
+    const { looksGarbled, isJunkCatPage } = await import("@/lib/training/model");
+    for (const junk of [";7&7+BE*S*E*SSE*SESSSSSBSS· z zD z D", "3999999191191++*+**++++++++*******²D z D zDD DDD D \"", "zz z z DDDDD \" ³>>>GG—GGG3.,H,H,H,,,,,H,H8H8HHHHH%", "T``]TG \n \n44@@44 \n\nA\n\n4\n kq\nR\nR\n\nDD\nDAAR???"]) expect(looksGarbled(junk)).toBe(true);
+    for (const ok of ["Torque converter stall occurs when the output shaft speed is zero.", "### Ohm's Law\n\nE = I × R, so 24 V ÷ 6 Ω = 4 A.", "RPM x Torque / 5252 = HP", "E = 24 V, I = 2 A, R = 12 Ω", "P = E × I", "DC Volts: 200 mV, 2 V, 20 V, 200 V and 1500 V.", "", "OK"]) expect(looksGarbled(ok)).toBe(false);
+    expect(isJunkCatPage("Which of the following is not a basic component of the Planeta")).toBe(true);
   });
   it("a course switched off for one person is closed and not required, whatever the position says", async () => {
     const { openCourseIds, courseIsOpen, requiredFor } = await import("@/lib/training/model");

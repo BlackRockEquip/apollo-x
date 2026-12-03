@@ -29,3 +29,9 @@ Text clean-up done at the same time: eleven teaching screens that had been dropp
 guided-practice questions that had leaked into the lesson text are removed.
 
 The material is Caterpillar's training content: it stays behind the company's Flo X sign-in.
+
+Clean-up 2026-12-03: the first CD imports read some picture data as text. Drivetrain Part A "Torque Divider
+Operation" had 21 pages of mixed characters after its three real pages, and Drivetrain Part B "Features and Benefits"
+had one, plus a cut-off quiz question. They are removed here, with the pictures that were attached to them.
+Courses already imported are cleaned from Course manager > "Updates ready for imported Cat courses" ("garbled pages
+to remove"); only pages that `looksGarbled` (src/lib/training/model.ts) flags are taken out, learners keep progress.

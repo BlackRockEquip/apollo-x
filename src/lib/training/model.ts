@@ -563,3 +563,35 @@ export function courseIsOpen(open: OpenCourses | null, courseId: string): boolea
   if (open.closed.has(courseId)) return false;
   return open.only === null || open.only.has(courseId);
 }
+
+// ---- Garbled pages (2026-12-03) ----------------------------------------------------------------------------------
+// The first Cat CD imports read some picture data as text, leaving pages of mixed characters
+// (";7&7+BE*S*E*SSE*SESSSSSBSS· z zD z D"). These checks find them so imported courses can be cleaned up.
+
+const ODD_CHARS_OK = new Set(".,;:!?'\"()-/%°±=+×*<>[]&$#@_•–—’‘“”…Ωµ^|~");
+
+/** True for a page that is binary data read as text rather than words. Tuned so no real page of the Cat courses trips it. */
+export function looksGarbled(page: string): boolean {
+  const text = page.replace(/^#+\s*/gm, "");
+  const toks = text.match(/\S+/g) ?? [];
+  if (!toks.length) return false;
+  const words = toks.map((t) => t.replace(/[^A-Za-z]/g, "")).filter((w) => w.length >= 3);
+  const good = words.filter((w) => /[aeiouy]/i.test(w) && (w === w.toLowerCase() || /^[A-Z][a-z]+$/.test(w) || (/^[A-Z]+$/.test(w) && w.length <= 6)));
+  let odd = 0, nonspace = 0, digits = 0;
+  for (const ch of text) {
+    if (!(/[\p{L}\p{N}\s]/u.test(ch) || ODD_CHARS_OK.has(ch))) odd++;
+    if (!/\s/.test(ch)) nonspace++;
+    if (/[0-9]/.test(ch)) digits++;
+  }
+  const ratio = good.length / Math.max(1, words.length);
+  // Share of the page that reads as words or numbers, so formulas ("RPM x Torque / 5252 = HP") are never taken for junk.
+  const readable = (good.reduce((n, w) => n + w.length, 0) + digits) / Math.max(1, nonspace);
+  return (words.length >= 2 && ratio < 0.5) || (good.length < 2 && toks.length >= 4 && readable < 0.5 && !text.includes("=")) || odd > text.length * 0.08;
+}
+
+/** Pages the CD import put in the wrong place (a cut-off quiz question). Removed from imported Cat courses. */
+export const CAT_STRAY_PAGES = ["Which of the following is not a basic component of the Planeta"];
+
+export function isJunkCatPage(page: string): boolean {
+  return looksGarbled(page) || CAT_STRAY_PAGES.includes(page.trim());
+}

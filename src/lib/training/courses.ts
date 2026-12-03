@@ -7,7 +7,7 @@ import { prisma } from "@/lib/prisma";
 import { notifyAdminsAndManagers, notifyUser } from "@/lib/notifications/service";
 import { audit, can, canWrite, checkId, iso, notFound, requireTraining, settingsFor, userNames } from "@/lib/training/access";
 import { cleanLesson, contentInput, lessonOrder, lessonRows, questionInput, questionRows, toDraftLesson, toDraftQuestion, videoUrlOk } from "@/lib/training/content";
-import {
+import { isJunkCatPage,
   addMonths, chaptersOf, courseCodeOk, diffLessons, lessonsFromPrototype, MIN_FINAL_QUESTIONS, nextRevisionNumber, questionsSignature, revisionLabel,
   type DraftLesson, type DraftQuestion, type PrototypeCourse, type PrototypeImagePack,
 } from "@/lib/training/model";
@@ -656,6 +656,35 @@ export async function attachImagePack(ctx: RequestContext, courseId: string, raw
   }, { timeout: 120_000, maxWait: 20_000 });
   await audit(ctx, "TrainingCourse", courseId, "TRAINING_DIAGRAMS_ADDED", { courseId, title: course.title, placed });
   return { placed };
+}
+
+/**
+ * Removes the garbled pages (and their pictures) that the first Cat CD imports left behind, from the live revision
+ * and any open draft. Only pages that are clearly not text are touched; a lesson an admin rewrote stays as it is.
+ * Learners keep their place: the reader stops at the lesson's last page and progress counts pages seen.
+ */
+export async function removeJunkPages(ctx: RequestContext, courseId: string): Promise<{ pages: number; lessons: number }> {
+  const companyId = editor(ctx, "WRITE");
+  const course = await courseOr404(companyId, courseId);
+  const revisionIds = [course.liveRevisionId, (await draftOf(courseId))?.id].filter((v): v is string => !!v);
+  let pages = 0; const lessons = new Set<string>();
+  await prisma.$transaction(async (tx) => {
+    for (const l of await tx.trainingLesson.findMany({ where: { revisionId: { in: revisionIds } } })) {
+      const keep = l.pages.map((_, i) => i).filter((i) => !isJunkCatPage(l.pages[i]));
+      if (keep.length === l.pages.length || !keep.length) continue;
+      await tx.trainingLesson.update({ where: { id: l.id }, data: { pages: keep.map((i) => l.pages[i]), pageImages: keep.map((i) => l.pageImages[i] ?? "") } });
+      if (l.revisionId === course.liveRevisionId) { pages += l.pages.length - keep.length; lessons.add(l.stableKey); }
+    }
+  });
+  if (pages) await audit(ctx, "TrainingCourse", courseId, "TRAINING_COURSE_TEXT_REPAIRED", { course: course.title, pagesRemoved: pages, lessons: [...lessons] }, "Garbled pages from the CD import removed");
+  return { pages, lessons: lessons.size };
+}
+
+/** True when the course's live revision still has garbled pages from the CD import. */
+export async function hasJunkPages(revisionId: string | null): Promise<boolean> {
+  if (!revisionId) return false;
+  const ls = await prisma.trainingLesson.findMany({ where: { revisionId }, select: { pages: true } });
+  return ls.some((l) => l.pages.some(isJunkCatPage));
 }
 
 /**

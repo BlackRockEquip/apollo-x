@@ -5,7 +5,7 @@ import type { RequestContext } from "@/lib/auth/context-types";
 import { TrainingError } from "@/lib/http/errors";
 import { prisma } from "@/lib/prisma";
 import { requireTraining } from "@/lib/training/access";
-import { attachImagePack, attachQuizPack, importPrototype, prototypeOutline } from "@/lib/training/courses";
+import { attachImagePack, attachQuizPack, hasJunkPages, importPrototype, prototypeOutline, removeJunkPages } from "@/lib/training/courses";
 import { htmlToSections, isPrototypeCourse, MIN_FINAL_QUESTIONS, lessonsFromSections, sectionsFromPlainText, wordCount, type PrototypeCourse, type PrototypeImagePack } from "@/lib/training/model";
 
 // ---------------------------------------------------------------------------
@@ -111,6 +111,7 @@ export async function catBundleStatus(ctx: RequestContext) {
       ...prototypeOutline(c), hasImages, hasQuiz, importedCourseId: done?.id ?? null,
       quizNeeded: !!done && hasQuiz && finalCount < MIN_FINAL_QUESTIONS,
       imagesNeeded: !!done && hasImages && !imagesIn,
+      textFixNeeded: !!done && (await hasJunkPages(done.liveRevisionId)),
     });
   }
   return { available: items.length > 0, items };
@@ -142,17 +143,19 @@ export async function importCatBundle(ctx: RequestContext, raw: unknown) {
   return { imported: results };
 }
 
-/** For Cat courses imported earlier: add the seed's final quizzes and diagram packs that they are missing. */
+/** For Cat courses imported earlier: add missing final quizzes and diagram packs, and remove garbled pages from the CD import. */
 export async function completeCatBundle(ctx: RequestContext) {
   requireTraining(ctx, "TRAINING_CONTENT_EDIT", "WRITE");
   const status = await catBundleStatus(ctx);
   const done = [];
   for (const item of status.items) {
-    if (!item.importedCourseId || (!item.quizNeeded && !item.imagesNeeded)) continue;
-    let questions = 0, diagrams = 0;
+    if (!item.importedCourseId || (!item.quizNeeded && !item.imagesNeeded && !item.textFixNeeded)) continue;
+    let questions = 0, diagrams = 0, pagesRemoved = 0;
+    // Clean the text first, so diagrams placed by page number line up with the pages that remain.
+    if (item.textFixNeeded) pagesRemoved = (await removeJunkPages(ctx, item.importedCourseId)).pages;
     if (item.quizNeeded) questions = (await attachQuizPack(ctx, item.importedCourseId, { questions: (await readSeedQuiz(item.id)) ?? [] })).added;
     if (item.imagesNeeded) diagrams = (await attachImagePack(ctx, item.importedCourseId, { images: await readSeedJson<PrototypeImagePack>(`img/${item.id}.json`) })).placed;
-    done.push({ title: item.title, questions, diagrams });
+    done.push({ title: item.title, questions, diagrams, pagesRemoved });
   }
   return { updated: done };
 }
