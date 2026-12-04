@@ -2,13 +2,13 @@
 
 import "./commissions.css";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ExternalLink, FileDown, Loader2, Pencil, Plus, Trash2, UserPlus, Wallet, X } from "lucide-react";
+import { ExternalLink, FileDown, Loader2, Pencil, Plus, Trash2, UserPlus, Wallet, WalletCards, X } from "lucide-react";
 import { MONTH_STATUS_LABELS, type MonthResult } from "@/lib/commissions/calc";
 import { LineDialog } from "./LineDialog";
 import { printRepStatement } from "./printStatement";
 import {
   commissionsApi, formatDate, formatMoney, formatMoneyShort, initials, monthLabel, parseMoney, repRule, shortMonth, yearMonths,
-  type LineView, type Overview, type RepView, type UncapturedJob,
+  type LineView, type Overview, type PayoutView, type RepView, type UncapturedJob,
 } from "./types";
 
 type Tab = "tracker" | "payouts" | "reps";
@@ -28,6 +28,8 @@ export function CommissionsWorkspace() {
   const [editing, setEditing] = useState<LineView | "new" | null>(null);
   const [capturing, setCapturing] = useState<UncapturedJob | null>(null);
   const [paying, setPaying] = useState<{ rep: RepView; month: string; owed: number } | null>(null);
+  const [editingPayout, setEditingPayout] = useState<PayoutView | null>(null);
+  const [batchPaying, setBatchPaying] = useState<string | null>(null);
   const [exporting, setExporting] = useState<{ repId: string; month: string } | null>(null);
   const [addingRep, setAddingRep] = useState(false);
 
@@ -88,7 +90,7 @@ export function CommissionsWorkspace() {
           </div>
           {data.reps.length === 0 && <div className="cm-banner cm-row" style={{ justifyContent: "space-between" }}><span>No sales representatives yet. Add the first one with their commission rate and monthly target.</span>{data.canEdit && <button type="button" className="gold-button" onClick={() => setAddingRep(true)}><UserPlus size={14} /> Add sales rep</button>}</div>}
           {tab === "tracker" && rep && <TrackerTab data={data} rep={rep} year={year} month={activeMonth} onRep={(id) => { setRepId(id); setMonth(""); }} onMonth={setMonth} onEdit={(line) => setEditing(line)} onPay={(m, owed) => setPaying({ rep, month: m, owed })} onExport={() => setExporting({ repId: rep.id, month: activeMonth })} onAddRep={() => setAddingRep(true)} onCapture={(job) => setCapturing(job)} onChanged={load} />}
-          {tab === "payouts" && <PayoutsTab data={data} year={year} onPay={(r, m, owed) => setPaying({ rep: r, month: m, owed })} onExport={(id) => setExporting({ repId: id || repId, month: "" })} onChanged={load} />}
+          {tab === "payouts" && <PayoutsTab data={data} year={year} onPay={(r, m, owed) => setPaying({ rep: r, month: m, owed })} onExport={(id) => setExporting({ repId: id || repId, month: "" })} onEditPayout={setEditingPayout} onPayOutstanding={(id) => setBatchPaying(id)} onChanged={load} />}
           {tab === "reps" && <RepSettingsTab data={data} onAddRep={() => setAddingRep(true)} onChanged={load} />}
         </>
       )}
@@ -97,6 +99,8 @@ export function CommissionsWorkspace() {
       {addingRep && <AddRepDialog onClose={() => setAddingRep(false)} onSaved={(id) => { setAddingRep(false); setRepId(id); setMonth(""); void load(); }} />}
       {exporting && data && <ExportDialog data={data} year={year} initialRepId={exporting.repId} initialMonth={exporting.month} onClose={() => setExporting(null)} />}
       {paying && <PayoutDialog rep={paying.rep} month={paying.month} owed={paying.owed} today={data?.today ?? ""} onClose={() => setPaying(null)} onSaved={() => { setPaying(null); void load(); }} />}
+      {editingPayout && data && <EditPayoutDialog payout={editingPayout} repName={data.reps.find((r) => r.id === editingPayout.salesRepresentativeId)?.name ?? ""} onClose={() => setEditingPayout(null)} onSaved={() => { setEditingPayout(null); void load(); }} />}
+      {batchPaying !== null && data && <BatchPayDialog data={data} initialRepId={batchPaying} onClose={() => setBatchPaying(null)} onSaved={() => { setBatchPaying(null); void load(); }} />}
     </div>
   );
 }
@@ -317,7 +321,10 @@ function FuelBox({ data, rep, month, profit, onChanged }: { data: Overview; rep:
 
 // 2026-11-25: every month in the year that has commission or a payment, with the amount due and the amount paid side by side.
 // A month paid above what it works out to shows the difference; it is never carried into another month.
-function PayoutsTab({ data, year, onPay, onExport, onChanged }: { data: Overview; year: number; onPay: (rep: RepView, month: string, owed: number) => void; onExport: (repId: string) => void; onChanged: () => Promise<void> }) {
+function PayoutsTab({ data, year, onPay, onExport, onEditPayout, onPayOutstanding, onChanged }: {
+  data: Overview; year: number; onPay: (rep: RepView, month: string, owed: number) => void; onExport: (repId: string) => void;
+  onEditPayout: (payout: PayoutView) => void; onPayOutstanding: (repId: string) => void; onChanged: () => Promise<void>;
+}) {
   const [repFilter, setRepFilter] = useState("");
   const repName = (id: string) => data.reps.find((r) => r.id === id)?.name ?? "—";
   const rows = data.reps.filter((r) => !repFilter || r.id === repFilter).flatMap((r) => Object.values(r.months)
@@ -349,6 +356,7 @@ function PayoutsTab({ data, year, onPay, onExport, onChanged }: { data: Overview
           <h2>Commission by month · {year}</h2>
           <label className="cm-field" style={{ minWidth: 170 }}><span className="sr-only">Sales rep</span><select aria-label="Sales rep" value={repFilter} onChange={(e) => setRepFilter(e.target.value)}><option value="">All reps</option>{data.reps.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</select></label>
           <button type="button" className="quiet-button" onClick={() => onExport(repFilter)}><FileDown size={14} /> Export statement</button>
+          {data.canEdit && <button type="button" className="gold-button" onClick={() => onPayOutstanding(repFilter)}><WalletCards size={14} /> Pay outstanding</button>}
         </header>
         {rows.length === 0 ? <div className="cm-empty">No commission or payments in {year}.</div> : (
           <div className="data-table-wrap">
@@ -387,7 +395,7 @@ function PayoutsTab({ data, year, onPay, onExport, onChanged }: { data: Overview
                 {payments.map((p) => (
                   <tr key={p.id}>
                     <td>{formatDate(p.paidOn)}</td><td>{repName(p.salesRepresentativeId)}</td><td>{monthLabel(p.month)}</td><td className="cm-num">{formatMoney(p.amount)}</td><td className="wrap">{p.note || <span className="muted">—</span>}</td>
-                    {data.canEdit && <td><button type="button" className="cm-icon danger" aria-label="Delete payment" onClick={() => void removePayout(p.id)}><Trash2 size={13} /></button></td>}
+                    {data.canEdit && <td><div className="cm-actions"><button type="button" className="cm-icon" aria-label={`Edit payment of ${formatMoney(p.amount)}`} onClick={() => onEditPayout(p)}><Pencil size={13} /></button><button type="button" className="cm-icon danger" aria-label="Delete payment" onClick={() => void removePayout(p.id)}><Trash2 size={13} /></button></div></td>}
                   </tr>
                 ))}
               </tbody>
@@ -519,6 +527,117 @@ function AddRepDialog({ onClose, onSaved }: { onClose: () => void; onSaved: (rep
             <button type="submit" className="gold-button" disabled={!valid || saving}><UserPlus size={14} /> {saving ? "Adding…" : "Add rep"}</button>
           </div>
         </form>
+      </div>
+    </div>
+  );
+}
+
+// 2026-12-04: change a recorded payment - amount, date paid, the month it is for (e.g. a payment booked to the wrong month), note.
+function EditPayoutDialog({ payout, repName, onClose, onSaved }: { payout: PayoutView; repName: string; onClose: () => void; onSaved: () => void }) {
+  const [month, setMonth] = useState(payout.month);
+  const [amount, setAmount] = useState(payout.amount.toFixed(2));
+  const [paidOn, setPaidOn] = useState(payout.paidOn);
+  const [note, setNote] = useState(payout.note);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const valid = /^\d{4}-\d{2}$/.test(month) && parseMoney(amount) > 0 && Boolean(paidOn);
+
+  async function save() {
+    setSaving(true); setError("");
+    try { await commissionsApi(`/api/v1/commissions/payouts/${payout.id}`, { method: "PUT", body: { month, amount: parseMoney(amount), paidOn, note } }); onSaved(); }
+    catch (e) { setError(e instanceof Error ? e.message : "Could not save."); setSaving(false); }
+  }
+
+  return (
+    <div className="drawer-backdrop" role="dialog" aria-modal="true" aria-label="Edit payment">
+      <div className="form-drawer compact-dialog" style={{ maxWidth: 480 }}>
+        <div className="cm-dialog">
+          <div className="cm-row"><h2>Edit payment</h2><button type="button" className="cm-icon" aria-label="Close" onClick={onClose}><X size={15} /></button></div>
+          <div className="cm-sub">{repName} · recorded as {formatMoney(payout.amount)} for {monthLabel(payout.month, true)}, paid {formatDate(payout.paidOn)}</div>
+          {error && <div className="inline-error" style={{ borderRadius: 7 }}>{error}</div>}
+          <div className="cm-grid2">
+            <label className="cm-field"><span>Commission for month</span><input type="month" value={month} onChange={(e) => setMonth(e.target.value)} /></label>
+            <label className="cm-field"><span>Amount paid</span><div className="cm-money"><span>R</span><input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} /></div></label>
+          </div>
+          <div className="cm-grid2">
+            <label className="cm-field"><span>Paid on</span><input type="date" value={paidOn} onChange={(e) => setPaidOn(e.target.value)} /></label>
+            <label className="cm-field"><span>Note</span><input value={note} onChange={(e) => setNote(e.target.value)} /></label>
+          </div>
+          <div className="cm-foot">
+            <button type="button" className="quiet-button" onClick={onClose} disabled={saving}>Cancel</button>
+            <button type="button" className="gold-button" disabled={saving || !valid} onClick={() => void save()}>{saving ? "Saving…" : "Save changes"}</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// 2026-12-04, user request: "batch payment eg: make a payment in december for past commission due". Lists every month (any year)
+// with commission still owed; tick the ones being paid, adjust an amount if needed, one date and note for the lot. One payment is
+// recorded per month. Months still waiting on the client are listed but not ticked.
+function BatchPayDialog({ data, initialRepId, onClose, onSaved }: { data: Overview; initialRepId: string; onClose: () => void; onSaved: () => void }) {
+  const [repFilter, setRepFilter] = useState(initialRepId);
+  const allRows = data.reps.flatMap((rep) => Object.values(rep.months).filter((m) => m.owed > 0.004).map((m) => ({ key: `${rep.id}|${m.month}`, rep, result: m })))
+    .sort((a, b) => a.rep.name.localeCompare(b.rep.name) || a.result.month.localeCompare(b.result.month));
+  const [picked, setPicked] = useState<Record<string, boolean>>(() => Object.fromEntries(allRows.map((row) => [row.key, row.result.status !== "WAITING_CLIENT"])));
+  const [amounts, setAmounts] = useState<Record<string, string>>(() => Object.fromEntries(allRows.map((row) => [row.key, row.result.owed.toFixed(2)])));
+  const [paidOn, setPaidOn] = useState(data.today);
+  const [note, setNote] = useState(`${monthLabel(data.today.slice(0, 7), true)} payout`);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const rows = allRows.filter((row) => !repFilter || row.rep.id === repFilter);
+  const chosen = rows.filter((row) => picked[row.key] && parseMoney(amounts[row.key] ?? "") > 0);
+  const total = chosen.reduce((sum, row) => sum + parseMoney(amounts[row.key] ?? ""), 0);
+
+  async function save() {
+    setSaving(true); setError("");
+    try {
+      await commissionsApi("/api/v1/commissions/payouts/batch", { method: "POST", body: { paidOn, note, items: chosen.map((row) => ({ salesRepresentativeId: row.rep.id, month: row.result.month, amount: parseMoney(amounts[row.key] ?? "") })) } });
+      onSaved();
+    } catch (e) { setError(e instanceof Error ? e.message : "Could not save."); setSaving(false); }
+  }
+
+  return (
+    <div className="drawer-backdrop" role="dialog" aria-modal="true" aria-label="Pay outstanding commission">
+      <div className="form-drawer compact-dialog" style={{ maxWidth: 760, width: "min(760px, 96vw)" }}>
+        <div className="cm-dialog">
+          <div className="cm-row"><h2>Pay outstanding commission</h2><button type="button" className="cm-icon" aria-label="Close" onClick={onClose}><X size={15} /></button></div>
+          <p className="cm-sub" style={{ margin: 0 }}>Tick the months being paid now. One payment is recorded for each month, all with the date and note below.</p>
+          {error && <div className="inline-error" style={{ borderRadius: 7 }}>{error}</div>}
+          <div className="cm-grid3">
+            <label className="cm-field"><span>Sales rep</span><select value={repFilter} onChange={(e) => setRepFilter(e.target.value)}><option value="">All reps</option>{data.reps.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</select></label>
+            <label className="cm-field"><span>Paid on</span><input type="date" value={paidOn} onChange={(e) => setPaidOn(e.target.value)} /></label>
+            <label className="cm-field"><span>Note</span><input value={note} onChange={(e) => setNote(e.target.value)} /></label>
+          </div>
+          {rows.length === 0 ? <div className="cm-empty">Nothing outstanding{repFilter ? " for this rep" : ""}.</div> : (
+            <div className="data-table-wrap" style={{ maxHeight: 360, overflow: "auto" }}>
+              <table className="data-table cm-table">
+                <thead><tr><th aria-label="Pay" /><th>Rep</th><th>Month</th><th className="cm-num">Amount due</th><th className="cm-num">Paid</th><th>Status</th><th className="cm-num">Pay now</th></tr></thead>
+                <tbody>
+                  {rows.map(({ key, rep, result }) => (
+                    <tr key={key}>
+                      <td><input type="checkbox" aria-label={`Pay ${rep.name} ${monthLabel(result.month)}`} checked={Boolean(picked[key])} onChange={(e) => setPicked((p) => ({ ...p, [key]: e.target.checked }))} /></td>
+                      <td><strong>{rep.name}</strong></td>
+                      <td>{monthLabel(result.month)}</td>
+                      <td className="cm-num">{formatMoney(result.commission)}</td>
+                      <td className="cm-num">{result.paid ? formatMoney(result.paid) : "—"}</td>
+                      <td><StatusPill result={result} /></td>
+                      <td className="cm-num"><div className="cm-money" style={{ width: 130, marginLeft: "auto" }}><span>R</span><input aria-label={`Amount for ${rep.name} ${monthLabel(result.month)}`} inputMode="decimal" value={amounts[key] ?? ""} disabled={!picked[key]} onChange={(e) => setAmounts((a) => ({ ...a, [key]: e.target.value }))} /></div></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          <div className="cm-row" style={{ justifyContent: "space-between" }}>
+            <span><strong>{chosen.length}</strong> month{chosen.length === 1 ? "" : "s"} · total <strong>{formatMoney(total)}</strong></span>
+            <div className="cm-foot">
+              <button type="button" className="quiet-button" onClick={onClose} disabled={saving}>Cancel</button>
+              <button type="button" className="gold-button" disabled={saving || chosen.length === 0 || !paidOn} onClick={() => void save()}><WalletCards size={14} /> {saving ? "Saving…" : `Record payment of ${formatMoney(total)}`}</button>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
   );

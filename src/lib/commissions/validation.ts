@@ -58,6 +58,26 @@ export const fuelInput = z.object({
   amount: positive.nullable(),
 });
 
+// 2026-12-04: change a recorded payment (amount, date paid, the month it is for, note).
+export const payoutUpdateInput = z.object({
+  month,
+  amount: z.coerce.number().finite().gt(0, "Enter the amount paid").max(1_000_000_000),
+  paidOn: isoDate,
+  note: optionalText(300),
+});
+
+// 2026-12-04: one payment covering several months (and reps), e.g. a December payout for all past commission still owed.
+// One payment row per month is recorded, all with the same date and note.
+export const payoutBatchInput = z.object({
+  paidOn: isoDate,
+  note: optionalText(300),
+  items: z.array(z.object({
+    salesRepresentativeId: z.string().min(1),
+    month,
+    amount: z.coerce.number().finite().gt(0).max(1_000_000_000),
+  })).min(1, "Tick at least one month to pay").max(200),
+});
+
 export const payoutInput = z.object({
   salesRepresentativeId: z.string().min(1),
   month,

@@ -7,7 +7,7 @@ import { recordAudit } from "@/lib/audit/service";
 import { CommissionError } from "@/lib/http/errors";
 import { prisma } from "@/lib/prisma";
 import { computeRepMonths, lineMonth, money, referenceTokens, type CalcLine } from "@/lib/commissions/calc";
-import { commissionLineInput, fuelInput, newRepInput, payoutInput, repSettingInput } from "@/lib/commissions/validation";
+import { commissionLineInput, fuelInput, newRepInput, payoutBatchInput, payoutInput, payoutUpdateInput, repSettingInput } from "@/lib/commissions/validation";
 
 // ---------------------------------------------------------------------------
 // Commissions (2026-11-25). Access: the COMMISSIONS module must be on for the company AND switched on for this user, which
@@ -314,6 +314,40 @@ export async function addCommissionPayout(ctx: RequestContext, raw: unknown) {
   const saved = await prisma.commissionPayout.create({ data: { companyId, salesRepresentativeId: rep.id, month: input.month, amount: input.amount, paidOn: toDate(input.paidOn), note: input.note ?? null, createdById: ctx.userId } });
   await recordAudit(ctx, { source: "API", module: "COMMISSIONS", entityType: "CommissionPayout", entityId: saved.id, action: "COMMISSION_PAYOUT_ADDED", afterData: { rep: rep.name, month: input.month, amount: input.amount, paidOn: input.paidOn } });
   return { id: saved.id };
+}
+
+/** 2026-12-04: change a recorded payment - amount, date paid, the month it is for, note. */
+export async function updateCommissionPayout(ctx: RequestContext, id: string, raw: unknown) {
+  const companyId = requireWrite(ctx);
+  const before = await prisma.commissionPayout.findFirst({ where: { id, companyId } });
+  if (!before) notFound();
+  const input = payoutUpdateInput.parse(raw);
+  const saved = await prisma.commissionPayout.update({ where: { id }, data: { month: input.month, amount: input.amount, paidOn: toDate(input.paidOn), note: input.note ?? null } });
+  await recordAudit(ctx, {
+    source: "API", module: "COMMISSIONS", entityType: "CommissionPayout", entityId: id, action: "COMMISSION_PAYOUT_UPDATED",
+    beforeData: { month: before.month, amount: num(before.amount), paidOn: isoDate(before.paidOn), note: before.note },
+    afterData: { month: input.month, amount: input.amount, paidOn: input.paidOn, note: input.note ?? null },
+  });
+  return { id: saved.id };
+}
+
+/** 2026-12-04: one payment for several months (and reps) - one payment row per month, same date and note, in one go. */
+export async function addCommissionPayoutBatch(ctx: RequestContext, raw: unknown) {
+  const companyId = requireWrite(ctx);
+  const input = payoutBatchInput.parse(raw);
+  const repIds = Array.from(new Set(input.items.map((item) => item.salesRepresentativeId)));
+  const reps = await prisma.salesRepresentative.findMany({ where: { companyId, id: { in: repIds } }, select: { id: true, name: true } });
+  if (reps.length !== repIds.length) throw new CommissionError("REP_NOT_FOUND", "One of the sales representatives was not found.", 400);
+  const paidOn = toDate(input.paidOn);
+  const created = await prisma.$transaction(input.items.map((item) => prisma.commissionPayout.create({
+    data: { companyId, salesRepresentativeId: item.salesRepresentativeId, month: item.month, amount: item.amount, paidOn, note: input.note ?? null, createdById: ctx.userId },
+  })));
+  const names = new Map(reps.map((rep) => [rep.id, rep.name]));
+  await recordAudit(ctx, {
+    source: "API", module: "COMMISSIONS", entityType: "CommissionPayout", action: "COMMISSION_PAYOUT_BATCH_ADDED",
+    afterData: { paidOn: input.paidOn, note: input.note ?? null, total: money(input.items.reduce((sum, item) => sum + item.amount, 0)), items: input.items.map((item) => ({ rep: names.get(item.salesRepresentativeId), month: item.month, amount: item.amount })) },
+  });
+  return { count: created.length };
 }
 
 export async function deleteCommissionPayout(ctx: RequestContext, id: string) {
