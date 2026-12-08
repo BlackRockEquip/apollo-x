@@ -2434,6 +2434,20 @@ function itemData(item: JobItemInput) {
     mechanicEtaDate: item.mechanicEtaDate,
     stripMechanicId: item.stripMechanicId,
     buildMechanicId: item.buildMechanicId,
+    quoteNumber: item.quoteNumber,
+    quoteDate: item.quoteDate,
+    salesOrderNumber: item.salesOrderNumber,
+    salesOrderDate: item.salesOrderDate,
+    invoiceNumber: item.invoiceNumber,
+    invoiceDate: item.invoiceDate,
+    paymentDateReceived: item.paymentDateReceived,
+    paymentNotApplicable: item.paymentNotApplicable,
+    purchaseOrderNumber: item.purchaseOrderNumber,
+    purchaseOrderDate: item.purchaseOrderDate,
+    purchaseOrderStatus: item.purchaseOrderStatus,
+    deliveryDate: item.deliveryDate,
+    deliveryType: item.deliveryType,
+    receivingTransport: item.receivingTransport,
   };
 }
 
@@ -2461,6 +2475,8 @@ async function mirrorFirstItemTx(tx: Prisma.TransactionClient, jobId: string) {
       machineSerial: first.machineSerial,
       plantNumber: first.plantNumber,
       machineHours: first.machineHours,
+      // 2026-12-08: when the first inside job has its own commercial values (e.g. the job that had them was removed), the job takes them.
+      ...Object.fromEntries((["quoteNumber", "quoteDate", "salesOrderNumber", "salesOrderDate", "invoiceNumber", "invoiceDate", "paymentDateReceived", "paymentNotApplicable", "purchaseOrderNumber", "purchaseOrderDate", "purchaseOrderStatus", "deliveryDate", "deliveryType", "receivingTransport"] as const).filter((key) => first[key] !== null && first[key] !== undefined).map((key) => [key, first[key]])),
     },
   });
 }

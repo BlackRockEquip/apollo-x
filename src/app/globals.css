@@ -2976,3 +2976,12 @@ button.sfv-name { cursor: pointer; }
 .selector-results span, .selector-results p { color: var(--ink-500); font-size: 12.5px; font-weight: 500; }
 .npk-list, .npk-list button { font-size: 14px; }
 .detail-panel .drawer-fields, .jw-panel .drawer-fields { overflow: visible; }
+
+/* 2026-12-08, user report: the Customer details fields ran out of their card (three fixed 180px columns): Customer reference was cut off and the
+   Customer box reached over the Notes card. The columns now share whatever width the card has; the customer search and the site notes take a
+   full row. */
+.job-edit-grid .drawer-fields.customer-fields { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)) !important; }
+.job-edit-grid .drawer-fields.customer-fields > * { min-width: 0; }
+.job-edit-grid .drawer-fields.customer-fields > .wide, .job-edit-grid .drawer-fields.customer-fields > .field-subhead { grid-column: 1 / -1; }
+.job-edit-grid .drawer-fields.customer-fields input, .job-edit-grid .drawer-fields.customer-fields select, .job-edit-grid .drawer-fields.customer-fields textarea { max-width: 100%; box-sizing: border-box; }
+.job-edit-grid .drawer-fields.customer-fields .quiet-button { width: 100%; justify-content: center; min-height: 36px; box-sizing: border-box; }

@@ -25,6 +25,7 @@ import { JobItemsPanel, typeColor } from "./job-items/JobItemsPanel";
 import { ItemsStepper } from "./job-items/ItemsStepper";
 import { ItemHeader } from "./job-items/ItemHeader";
 import { ItemMachineFields } from "./job-items/ItemMachineFields";
+import { ItemCommercialFields } from "./job-items/ItemCommercialFields";
 import { PrintTagsDialog } from "./job-items/PrintTagsDialog";
 import { ItemsStatusBadge, itemsAreMixed } from "./job-items/ItemsStatusBadge";
 import { JobDeliveryNotes, type JobDeliveryNoteRow } from "./job-items/JobDeliveryNotes";
@@ -4505,6 +4506,21 @@ export function JobWorkspace({ mode, jobId }: { mode: "create" | "detail"; jobId
     <section className="detail-panel wide-panel">
       <header><div><h2>Commercial &amp; logistics</h2></div></header>
       <fieldset disabled={mechanicFieldsLocked} className="unstyled-fieldset">
+      {mode === "detail" && selectedItem && jobItemRows.length > 0 && selectedItem.id !== jobItemRows[0]?.id ? (
+        <ItemCommercialFields
+          key={selectedItem.id}
+          jobId={job!.id}
+          item={selectedItem}
+          inherited={form}
+          firstTag={itemTag(job!.jobNumber, jobItemRows[0].sequence)}
+          showTransport={!isFieldForm}
+          deliveryTypes={DELIVERY_TYPES}
+          purchaseOrderStatuses={PURCHASE_ORDER_STATUSES}
+          disabled={mechanicFieldsLocked}
+          onSaved={() => load(true)}
+          onError={setError}
+        />
+      ) : (
       <div className="drawer-fields commercial-fields">
         <label><span>Quote number</span><input value={form.quoteNumber} onChange={(e) => updateField("quoteNumber", e.target.value)} /></label>
         <label><span>Quote date</span><input type="date" value={form.quoteDate} onChange={(e) => updateField("quoteDate", e.target.value)} /></label>
@@ -4539,6 +4555,7 @@ export function JobWorkspace({ mode, jobId }: { mode: "create" | "detail"; jobId
           </>
         )}
       </div>
+      )}
       </fieldset>
     </section>
   );
@@ -5657,12 +5674,13 @@ export function JobWorkspace({ mode, jobId }: { mode: "create" | "detail"; jobId
     fieldService: fieldLayout,
     closed: jobEnded || isEtaFinished(String(job.status), !!job.returnedUnrepaired),
     etaDate: form.etaDate,
-    quoteNumber: form.quoteNumber,
-    quoteDate: form.quoteDate,
-    salesOrderNumber: form.salesOrderNumber,
-    purchaseOrderNumber: form.purchaseOrderNumber,
-    purchaseOrderStatus: form.purchaseOrderStatus,
-    machineHours: form.machineHours,
+    // 2026-12-08: the facts follow the open inside job: its own values where it has them, the job's (job 1's) otherwise.
+    quoteNumber: String(selectedItem?.quoteNumber ?? form.quoteNumber ?? ""),
+    quoteDate: selectedItem?.quoteDate ? String(selectedItem.quoteDate).slice(0, 10) : form.quoteDate,
+    salesOrderNumber: String(selectedItem?.salesOrderNumber ?? form.salesOrderNumber ?? ""),
+    purchaseOrderNumber: String(selectedItem?.purchaseOrderNumber ?? form.purchaseOrderNumber ?? ""),
+    purchaseOrderStatus: String(selectedItem?.purchaseOrderStatus ?? form.purchaseOrderStatus ?? ""),
+    machineHours: selectedItem && selectedItem.machineHours != null ? String(Number(selectedItem.machineHours)) : form.machineHours,
     scheduledDate: form.fieldScheduledDate,
     technician: form.fieldTechnician,
     siteLine: fieldSiteLine,

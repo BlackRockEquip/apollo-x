@@ -48,6 +48,21 @@ export type ItemRow = {
   mechanicEtaDate: string | null;
   stripMechanicId?: string | null;
   buildMechanicId?: string | null;
+  /** 2026-12-08: this inside job's own commercial & logistics values (dates as ISO text); null / missing = follows the job. */
+  quoteNumber?: string | null;
+  quoteDate?: string | null;
+  salesOrderNumber?: string | null;
+  salesOrderDate?: string | null;
+  invoiceNumber?: string | null;
+  invoiceDate?: string | null;
+  paymentDateReceived?: string | null;
+  paymentNotApplicable?: boolean | null;
+  purchaseOrderNumber?: string | null;
+  purchaseOrderDate?: string | null;
+  purchaseOrderStatus?: string | null;
+  deliveryDate?: string | null;
+  deliveryType?: string | null;
+  receivingTransport?: string | null;
 };
 
 let counter = 0;

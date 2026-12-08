@@ -411,6 +411,21 @@ export const jobItemInput = z.object({
   // 2026-10-30: this item's own Machinist 'Assess' / 'Final' (left out / null = follows the job's).
   stripMechanicId: optionalId,
   buildMechanicId: optionalId,
+  // 2026-12-08: this inside job's own commercial & logistics values (left out / null = follows the job's).
+  quoteNumber: itemText,
+  quoteDate: optionalDate,
+  salesOrderNumber: itemText,
+  salesOrderDate: optionalDate,
+  invoiceNumber: itemText,
+  invoiceDate: optionalDate,
+  paymentDateReceived: optionalDate,
+  paymentNotApplicable: z.boolean().optional().nullable(),
+  purchaseOrderNumber: itemText,
+  purchaseOrderDate: optionalDate,
+  purchaseOrderStatus: purchaseOrderStatusEnum.optional().nullable(),
+  deliveryDate: optionalDate,
+  deliveryType: deliveryTypeEnum.optional().nullable(),
+  receivingTransport: deliveryTypeEnum.optional().nullable(),
 });
 
 export type JobItemInput = z.infer<typeof jobItemInput>;

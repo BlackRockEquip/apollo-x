@@ -1913,6 +1913,22 @@ model JobItem {
   // null = the item follows the job's machinist.
   stripMechanicId     String?
   buildMechanicId     String?
+  // 2026-12-08, user request: each inside job can have its own quote, sales order, invoice, payment, purchase order and transport.
+  // null = it follows the job (Job.*, which is job 1's), so nothing has to be filled in for jobs saved before this change.
+  quoteNumber          String?
+  quoteDate            DateTime?
+  salesOrderNumber     String?
+  salesOrderDate       DateTime?
+  invoiceNumber        String?
+  invoiceDate          DateTime?
+  paymentDateReceived  DateTime?
+  paymentNotApplicable Boolean?
+  purchaseOrderNumber  String?
+  purchaseOrderDate    DateTime?
+  purchaseOrderStatus  PurchaseOrderStatus?
+  deliveryDate         DateTime?
+  deliveryType         DeliveryType?
+  receivingTransport   DeliveryType?
   createdById         String?
   updatedById         String?
   createdAt           DateTime  @default(now())
