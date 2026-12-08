@@ -1,11 +1,11 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { draftToPayload, rowToDraft, type ItemDraft, type ItemRow } from "./item-draft";
+import { rowToDraft, type ItemDraft, type ItemRow } from "./item-draft";
 
 // 2026-12-08, user report: inside a multi job (e.g. BRE1178-2) typing the machine serial, plant number etc. on the Details tab was not
-// kept. Those boxes belong to the whole job (they follow job 1), so on job 2 and later they now edit the open job's own record instead,
-// and save as soon as you leave the box.
+// kept. Once a job has inside jobs the server ignores the job-level machine fields (they mirror job 1 and are changed through the
+// inside jobs), so on every inside job these boxes edit that job's own record instead, and save as soon as you leave the box.
 type Key = "machineMake" | "machineModel" | "machineSerial" | "plantNumber" | "machineHours" | "component" | "componentModel" | "componentSerial";
 
 export function ItemMachineFields({ jobId, item, disabled, onSaved, onError }: {
@@ -27,13 +27,16 @@ export function ItemMachineFields({ jobId, item, disabled, onSaved, onError }: {
   async function commit() {
     const stored = rowToDraft(item);
     if (keys.every((key) => vals[key].trim() === stored[key].trim())) return;
+    // Only the boxes that changed are sent, so nothing else on the job is touched.
+    const changed: Record<string, string | null> = {};
+    for (const key of keys) if (vals[key].trim() !== stored[key].trim()) changed[key] = vals[key].trim() === "" ? null : vals[key].trim();
     saving.current = true;
     onError("");
     try {
       const response = await fetch(`/api/v1/jobs/${jobId}/items?itemId=${item.id}`, {
         method: "PATCH",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify(draftToPayload({ ...stored, ...Object.fromEntries(keys.map((key) => [key, vals[key]])) } as ItemDraft)),
+        body: JSON.stringify(changed),
       });
       const body = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(body?.error?.message || "Unable to save the machine details.");

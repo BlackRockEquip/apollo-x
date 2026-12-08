@@ -5514,7 +5514,7 @@ export function JobWorkspace({ mode, jobId }: { mode: "create" | "detail"; jobId
         {warrantyTickbox}
         <label className="wide"><span>Job description</span><textarea rows={3} value={form.description} onChange={(e) => updateField("description", e.target.value)} /></label>
         <p className="field-subhead wide">Machine / component</p>
-        {mode === "detail" && selectedItem && jobItemRows.length > 1 && selectedItem.id !== jobItemRows[0]?.id ? (
+        {mode === "detail" && selectedItem && jobItemRows.length > 0 ? (
           <ItemMachineFields key={selectedItem.id} jobId={job.id} item={selectedItem} disabled={mechanicFieldsLocked} onSaved={() => load(true)} onError={setError} />
         ) : fieldMachineFields}
       </div>
