@@ -1618,12 +1618,10 @@ a.disabled, .quiet-button.disabled, .gold-button.disabled, .primary-button.disab
 /* 2026-10-26, user request: field service jobs - machine / component fields in two rows:
    row 1 Machine make, model, serial, Plant number, Hours (5 across); row 2 Component, model, serial (3 across).
    The wrapper is a size container, so the rows drop to fewer columns when THEIR card is narrow (not just when the screen is). */
-.drawer-fields .field-machine-rows { grid-column: 1 / -1; display: grid; gap: 12px 14px; container-type: inline-size; min-width: 0; }
+.drawer-fields .field-machine-rows { grid-column: 1 / -1; display: grid; gap: 12px 14px; min-width: 0; }
 .drawer-fields .field-machine-row { display: grid; gap: 12px 14px; min-width: 0; }
-.drawer-fields .field-machine-row-5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
-.drawer-fields .field-machine-row-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-@container (max-width: 600px) { .field-machine-row-5 { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-@container (max-width: 380px) { .field-machine-row-5, .field-machine-row-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.drawer-fields .field-machine-row-5 { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.drawer-fields .field-machine-row-3 { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
 
 /* ===== Compare quotes redesign (2026-10-27) =====================================
    User request: "I like B with C, the look and flow look more professional and
@@ -2968,3 +2966,13 @@ button.sfv-name { cursor: pointer; }
 @media (max-width: 640px) { .ji-edit-dialog .ji-more-grid { grid-template-columns: minmax(0, 1fr); } .ji-edit-dialog .ji-more-grid .ji-wide { grid-column: auto; } }
 /* 2026-12-02: in the job tabs the selected job's card is just its title and actions (no details table below the header). */
 .jw-multi .ji-selected > .ji-card-head { border-bottom: 0; }
+
+/* 2026-12-08, user report: dropdowns opened behind the card frame and were too small to read. The search lists (.selector-results) are
+   lifted out of any clipping card by components/FloatingDropdowns.tsx; this makes their text a comfortable size. Cards on the page
+   (not the scrolling drawers) no longer clip what opens from their fields. */
+.selector-results { font-size: 14px; font-weight: 600; color: var(--ink-900, #101828); border-radius: 9px; }
+.selector-results button { gap: 3px; padding: 11px 13px; font-size: 14px; color: var(--ink-900, #101828); }
+.selector-results strong { font-size: 14px; font-weight: 700; }
+.selector-results span, .selector-results p { color: var(--ink-500); font-size: 12.5px; font-weight: 500; }
+.npk-list, .npk-list button { font-size: 14px; }
+.detail-panel .drawer-fields, .jw-panel .drawer-fields { overflow: visible; }

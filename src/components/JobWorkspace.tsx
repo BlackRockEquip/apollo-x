@@ -24,6 +24,7 @@ import { JobItemsEditor } from "./job-items/JobItemsEditor";
 import { JobItemsPanel, typeColor } from "./job-items/JobItemsPanel";
 import { ItemsStepper } from "./job-items/ItemsStepper";
 import { ItemHeader } from "./job-items/ItemHeader";
+import { ItemMachineFields } from "./job-items/ItemMachineFields";
 import { PrintTagsDialog } from "./job-items/PrintTagsDialog";
 import { ItemsStatusBadge, itemsAreMixed } from "./job-items/ItemsStatusBadge";
 import { JobDeliveryNotes, type JobDeliveryNoteRow } from "./job-items/JobDeliveryNotes";
@@ -5513,7 +5514,9 @@ export function JobWorkspace({ mode, jobId }: { mode: "create" | "detail"; jobId
         {warrantyTickbox}
         <label className="wide"><span>Job description</span><textarea rows={3} value={form.description} onChange={(e) => updateField("description", e.target.value)} /></label>
         <p className="field-subhead wide">Machine / component</p>
-        {fieldMachineFields}
+        {mode === "detail" && selectedItem && jobItemRows.length > 1 && selectedItem.id !== jobItemRows[0]?.id ? (
+          <ItemMachineFields key={selectedItem.id} jobId={job.id} item={selectedItem} disabled={mechanicFieldsLocked} onSaved={() => load(true)} onError={setError} />
+        ) : fieldMachineFields}
       </div>
       </fieldset>
     </section>

@@ -105,6 +105,8 @@ export function JobItemsPanel({ jobId, jobNumber, jobType, build, items, stepsFo
   const createdId = useRef<string | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
   const [draft, setDraft] = useState<ItemDraft | null>(null);
+  // Closing the Edit window (X, Esc, click outside) keeps what was typed; only Cancel throws it away.
+  const closeEditorRef = useRef<() => void | Promise<void>>(() => undefined);
   const [adding, setAdding] = useState<ItemDraft | null>(null);
   // The list can be folded away to give the tabs more room; it starts open.
   const [collapsed, setCollapsed] = useState(false);
@@ -112,7 +114,7 @@ export function JobItemsPanel({ jobId, jobNumber, jobType, build, items, stepsFo
   const [reassign, setReassign] = useState<{ id: string; strip: string; build: string } | null>(null);
   useEffect(() => {
     if (!editing) return;
-    const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") { setEditing(null); setDraft(null); } };
+    const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") void closeEditorRef.current(); };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [editing]);
@@ -178,6 +180,12 @@ export function JobItemsPanel({ jobId, jobNumber, jobType, build, items, stepsFo
     const ok = await call(item.id, `${base}?itemId=${item.id}`, { method: "PATCH", body: JSON.stringify(draftToPayload(draft)) });
     if (ok) { setEditing(null); setDraft(null); }
   }
+  async function closeEditor() {
+    const open = editing ? items.find((row) => row.id === editing) : undefined;
+    if (open && draft && JSON.stringify(draftToPayload(draft)) !== JSON.stringify(draftToPayload(rowToDraft(open)))) { await saveEdit(open); return; }
+    setEditing(null); setDraft(null);
+  }
+  closeEditorRef.current = closeEditor;
   async function moveItem(item: ItemRow, status: string) {
     if (status === item.status) return;
     if (confirmDocuments && !(await confirmDocuments(status))) return;
@@ -440,11 +448,11 @@ export function JobItemsPanel({ jobId, jobNumber, jobType, build, items, stepsFo
 
   // 2026-12-02, user report: Edit job opened its form at the top of the page, so you had to scroll up to use it. It now opens in a window.
   const editDialog = tabsMode && editingItem && draft && typeof document !== "undefined" ? createPortal(
-    <div className="drawer-backdrop" role="dialog" aria-modal="true" aria-label={`Edit ${itemTag(jobNumber, editingItem.sequence)}`} onMouseDown={(e) => { if (e.target === e.currentTarget) { setEditing(null); setDraft(null); } }}>
+    <div className="drawer-backdrop" role="dialog" aria-modal="true" aria-label={`Edit ${itemTag(jobNumber, editingItem.sequence)}`} onMouseDown={(e) => { if (e.target === e.currentTarget) void closeEditor(); }}>
       <aside className="form-drawer compact-dialog ji-edit-dialog">
         <header>
           <div><p className="eyebrow">Edit {noun}</p><h2>{itemTag(jobNumber, editingItem.sequence)}{typesDiffer && <span className="ji-type">{typeLabels[typeOf(editingItem)] ?? typeOf(editingItem)}</span>}</h2></div>
-          <button type="button" onClick={() => { setEditing(null); setDraft(null); }} aria-label="Close the editor"><X size={18} /></button>
+          <button type="button" onClick={() => void closeEditor()} aria-label="Close the editor" title="Close (saves your changes)"><X size={18} /></button>
         </header>
         <div className="ji-edit-dialog-body">{renderEditor(editingItem)}</div>
       </aside>

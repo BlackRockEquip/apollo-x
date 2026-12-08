@@ -18,6 +18,7 @@ import { SupportRequestDialog } from "@/components/SupportRequestDialog";
 import { BroadcastBanner } from "@/components/BroadcastBanner";
 import { SidebarAd } from "@/components/SidebarAd";
 import { DemoBanner } from "@/components/DemoBanner";
+import { FloatingDropdowns } from "@/components/FloatingDropdowns";
 import { TESTING_KINDS } from "@/lib/testing/nav";
 import { SETTINGS_NAV_ITEMS, settingsNavModuleAllowed, settingsNavModuleReadOnly, settingsNavPermissionAllowed } from "@/lib/settings-nav";
 
@@ -231,7 +232,7 @@ export function AppShell({ context, companyName, logoSrc: initialLogoSrc, demo =
     a problem) rather than a plain Link straight to /support; see its own
     comment for why. */}
 <div className="topbar-user"><NotificationBell />{!demo && <SupportRequestDialog />}<span>{context.displayName}</span>{!demo && <ChangePasswordButton />}{!demo && <LogoutButton />}</div></header>
-        <main className="page-content"><PermissionsContext.Provider value={{ tenantRole: context.tenantRole, tenantPermissions: context.tenantPermissions, moduleAccess: context.moduleAccess, industryBuild: context.industryBuild ?? null }}>{children}</PermissionsContext.Provider></main>
+        <FloatingDropdowns /><main className="page-content"><PermissionsContext.Provider value={{ tenantRole: context.tenantRole, tenantPermissions: context.tenantPermissions, moduleAccess: context.moduleAccess, industryBuild: context.industryBuild ?? null }}>{children}</PermissionsContext.Provider></main>
       </div>
     </div>
   );
